@@ -10,10 +10,86 @@
     return-void
 .end method
 
+.method private handleLaunchIntent(Landroid/content/Intent;Z)V
+    .locals 6
+
+    if-eqz p1, :cond_ret
+
+    :try_start
+    const-string v0, "pomo_task"
+    invoke-virtual {p1, v0}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+
+    const-string v1, "pomo_open"
+    const/4 v2, 0x0
+    invoke-virtual {p1, v1, v2}, Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z
+    move-result v1
+
+    if-nez v0, :has_payload
+    if-eqz v1, :cond_ret
+
+    :has_payload
+    new-instance v3, Lorg/json/JSONObject;
+    invoke-direct {v3}, Lorg/json/JSONObject;-><init>()V
+
+    const-string v4, "openPomodoro"
+    const/4 v5, 0x1
+    invoke-virtual {v3, v4, v5}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
+
+    if-eqz v0, :skip_task
+    const-string v4, "task"
+    invoke-virtual {v3, v4, v0}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+
+    const-string v4, "pomo_duration"
+    const/16 v5, 0x19
+    invoke-virtual {p1, v4, v5}, Landroid/content/Intent;->getIntExtra(Ljava/lang/String;I)I
+    move-result v4
+    const-string v5, "durationMin"
+    invoke-virtual {v3, v5, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;I)Lorg/json/JSONObject;
+
+    const-string v4, "pomo_autostart"
+    invoke-virtual {p1, v4, v2}, Landroid/content/Intent;->getBooleanExtra(Ljava/lang/String;Z)Z
+    move-result v4
+    const-string v5, "autoStart"
+    invoke-virtual {v3, v5, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Z)Lorg/json/JSONObject;
+
+    const-string v4, "pomo_reminder_id"
+    invoke-virtual {p1, v4}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v4
+    if-eqz v4, :skip_task
+    const-string v5, "reminderId"
+    invoke-virtual {v3, v5, v4}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    :skip_task
+
+    invoke-virtual {v3}, Lorg/json/JSONObject;->toString()Ljava/lang/String;
+    move-result-object v3
+    invoke-static {v3}, Lapp/coldstart/android/ColdStartBridge;->setPendingLaunch(Ljava/lang/String;)V
+
+    if-eqz p2, :cond_ret
+    iget-object v4, p0, Lapp/coldstart/android/MainActivity;->webView:Landroid/webkit/WebView;
+    if-eqz v4, :cond_ret
+    const-string v5, "window.ColdStartPomodoro && window.ColdStartPomodoro.checkNativeLaunch && window.ColdStartPomodoro.checkNativeLaunch()"
+    const/4 v0, 0x0
+    invoke-virtual {v4, v5, v0}, Landroid/webkit/WebView;->evaluateJavascript(Ljava/lang/String;Landroid/webkit/ValueCallback;)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch_all
+
+    :cond_ret
+    :catch_all
+    return-void
+.end method
+
 .method protected onCreate(Landroid/os/Bundle;)V
     .locals 5
 
     invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+
+    invoke-static {p0}, Lapp/coldstart/android/ReminderScheduler;->ensureChannel(Landroid/content/Context;)V
+
+    invoke-virtual {p0}, Landroid/app/Activity;->getIntent()Landroid/content/Intent;
+    move-result-object v0
+    const/4 v1, 0x0
+    invoke-direct {p0, v0, v1}, Lapp/coldstart/android/MainActivity;->handleLaunchIntent(Landroid/content/Intent;Z)V
 
     new-instance v0, Landroid/webkit/WebView;
     invoke-direct {v0, p0}, Landroid/webkit/WebView;-><init>(Landroid/content/Context;)V
@@ -58,6 +134,16 @@
     const-string v3, "file:///android_asset/www/index.html"
     invoke-virtual {v0, v3}, Landroid/webkit/WebView;->loadUrl(Ljava/lang/String;)V
 
+    return-void
+.end method
+
+.method protected onNewIntent(Landroid/content/Intent;)V
+    .locals 1
+
+    invoke-super {p0, p1}, Landroid/app/Activity;->onNewIntent(Landroid/content/Intent;)V
+    invoke-virtual {p0, p1}, Landroid/app/Activity;->setIntent(Landroid/content/Intent;)V
+    const/4 v0, 0x1
+    invoke-direct {p0, p1, v0}, Lapp/coldstart/android/MainActivity;->handleLaunchIntent(Landroid/content/Intent;Z)V
     return-void
 .end method
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = "coldstart-v5";
+const CACHE_NAME = "coldstart-v6";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -62,6 +62,45 @@ self.addEventListener("fetch", event => {
             statusText: "Service Unavailable"
           });
         });
+    })
+  );
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const data = event.notification.data || {};
+  const autoStart = event.action === "start-now" || Boolean(data.autoStart);
+  const task = typeof data.task === "string" ? data.task : "";
+  const durationMin = Number(data.durationMin) || 0;
+  const reminderId = typeof data.reminderId === "string" ? data.reminderId : "";
+
+  const params = new URLSearchParams();
+  params.set("tab", "pomodoro");
+  if (task) params.set("task", task);
+  if (durationMin > 0) params.set("duration", String(durationMin));
+  if (autoStart) params.set("autostart", "1");
+  if (reminderId) params.set("reminderId", reminderId);
+
+  const targetUrl = new URL(`./index.html?${params.toString()}`, self.location.href).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
+      for (const client of clientList) {
+        if ("focus" in client) {
+          client.postMessage({
+            type: "POMODORO_DEEP_LINK",
+            openPomodoro: true,
+            task,
+            durationMin,
+            autoStart,
+            reminderId
+          });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
     })
   );
 });

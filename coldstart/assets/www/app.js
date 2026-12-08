@@ -219,6 +219,32 @@
           })
       : [];
 
+    const reminders = Array.isArray(base.reminders)
+      ? base.reminders
+          .filter(rem => rem && typeof rem === "object" && rem.id)
+          .map(rem => {
+            const deletedAt = typeof rem.deletedAt === "number" && Number.isFinite(rem.deletedAt) ? rem.deletedAt : null;
+            const durNum = Math.round(Number(rem.durationMin));
+            const durationMin = Number.isFinite(durNum) ? Math.max(1, Math.min(120, durNum)) : 25;
+            const timeStr = typeof rem.time === "string" && /^([01]?\d|2[0-3]):([0-5]\d)$/.test(rem.time.trim())
+              ? rem.time.trim().split(":").map(p => p.padStart(2, "0")).join(":")
+              : "09:00";
+            const rawDays = Array.isArray(rem.days)
+              ? Array.from(new Set(rem.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b)
+              : [];
+            return {
+              id: String(rem.id),
+              task: String(rem.task || "Focus").trim() || "Focus",
+              durationMin,
+              time: timeStr,
+              days: rawDays.length > 0 ? rawDays : [0, 1, 2, 3, 4, 5, 6],
+              enabled: rem.enabled !== undefined ? Boolean(rem.enabled) : true,
+              updatedAt: toEpochMs(rem.updatedAt, deletedAt ?? fallbackTs),
+              deletedAt
+            };
+          })
+      : [];
+
     const journal = {};
     if (base.journal && typeof base.journal === "object") {
       for (const [day, entry] of Object.entries(base.journal)) {
@@ -240,6 +266,7 @@
       habits,
       todos,
       routines,
+      reminders,
       journal
     };
   }
@@ -333,6 +360,10 @@
       return winner;
     });
 
+    const reminders = mergeById(local.reminders, remote.reminders, (l, r) =>
+      cloneData(pickNewer(l, r))
+    );
+
     const journal = {};
     const journalKeys = new Set([
       ...Object.keys(local.journal),
@@ -350,6 +381,7 @@
       habits,
       todos,
       routines,
+      reminders,
       journal
     };
   }
@@ -443,6 +475,7 @@
           deletedAt: null
         }
       ],
+      reminders: [],
       journal: {}
     };
   }
@@ -484,6 +517,30 @@
     );
   }
 
+  function syncNativeReminders() {
+    try {
+      if (window.ColdStartBridge && typeof window.ColdStartBridge.syncReminders === "function") {
+        const list = (state.reminders || [])
+          .filter(r => !r.deletedAt && r.enabled)
+          .map(r => {
+            const [hour, minute] = String(r.time || "09:00").split(":").map(Number);
+            const daysMask = Array.isArray(r.days)
+              ? r.days.reduce((mask, d) => mask | (1 << d), 0)
+              : 127;
+            return {
+              id: r.id,
+              task: r.task,
+              durationMin: r.durationMin,
+              hour: Number.isFinite(hour) ? hour : 9,
+              minute: Number.isFinite(minute) ? minute : 0,
+              daysMask: daysMask || 127
+            };
+          });
+        window.ColdStartBridge.syncReminders(JSON.stringify(list));
+      }
+    } catch (_) {}
+  }
+
   function saveState(modifiedEntity = null, options = {}) {
     if (isFullStateObject(modifiedEntity)) {
       state = migrateState(modifiedEntity, Date.now());
@@ -507,6 +564,7 @@
     try {
       localStorage.setItem(STORAGE_KEY, raw);
     } catch (_) {}
+    syncNativeReminders();
     if (!options?.skipSyncQueue && window.ColdStartCloud && typeof window.ColdStartCloud.queueSync === "function") {
       window.ColdStartCloud.queueSync();
     }
@@ -515,6 +573,8 @@
   let state = loadState();
   if (migratedOnLoad) {
     saveState(null, { skipSyncQueue: true });
+  } else {
+    syncNativeReminders();
   }
 
   function activeHabits() {
@@ -527,6 +587,10 @@
 
   function activeRoutines() {
     return state.routines.filter(r => !r.deletedAt);
+  }
+
+  function activeReminders() {
+    return (state.reminders || []).filter(r => !r.deletedAt);
   }
   let currentTab = "today";
   let routinesSubTab = "pomodoro";
@@ -2172,6 +2236,53 @@
         state.settings.pomodoro = next;
         saveState(state.settings);
       },
+      getReminders: () => activeReminders(),
+      getHabits: () => activeHabits(),
+      saveReminder: data => {
+        state.reminders = state.reminders || [];
+        const now = Date.now();
+        const existing = data.id ? state.reminders.find(r => r.id === data.id && !r.deletedAt) : null;
+        if (existing) {
+          Object.assign(existing, {
+            task: data.task,
+            durationMin: data.durationMin,
+            time: data.time,
+            days: data.days,
+            enabled: Boolean(data.enabled),
+            updatedAt: now
+          });
+        } else {
+          state.reminders.push({
+            id: uid("rem"),
+            task: data.task,
+            durationMin: data.durationMin,
+            time: data.time,
+            days: data.days,
+            enabled: Boolean(data.enabled),
+            updatedAt: now,
+            deletedAt: null
+          });
+        }
+        saveState();
+      },
+      toggleReminder: id => {
+        const rem = (state.reminders || []).find(r => r.id === id && !r.deletedAt);
+        if (!rem) return null;
+        rem.enabled = !rem.enabled;
+        saveState(rem);
+        return rem;
+      },
+      deleteReminder: id => {
+        const rem = (state.reminders || []).find(r => r.id === id && !r.deletedAt);
+        if (!rem) return false;
+        const now = Date.now();
+        rem.deletedAt = now;
+        rem.updatedAt = now;
+        saveState();
+        return true;
+      },
+      openModal,
+      closeModal,
       showToast,
       onViewUpdate: () => {
         if (currentTab === "routines" && routinesSubTab === "pomodoro") render();

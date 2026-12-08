@@ -2,6 +2,10 @@
   "use strict";
 
   const RUNTIME_STORAGE_KEY = "coldstart_pomodoro_runtime";
+  const FIRED_STORAGE_KEY = "coldstart_pomo_fired_reminders";
+  const DAY_SHORT = ["S", "M", "T", "W", "T", "F", "S"];
+  const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
   const DEFAULT_SETTINGS = {
     focusMin: 25,
     shortBreakMin: 5,
@@ -39,12 +43,20 @@
     getSettings: () => ({ ...DEFAULT_SETTINGS }),
     isSoundEnabled: () => true,
     savePomodoroSettings: () => {},
+    getReminders: () => [],
+    getHabits: () => [],
+    saveReminder: () => {},
+    toggleReminder: () => {},
+    deleteReminder: () => {},
+    openModal: () => {},
+    closeModal: () => {},
     showToast: () => {},
     onViewUpdate: () => {},
     onOpenPomodoro: () => {}
   };
 
   let ticker = null;
+  let webReminderTimer = null;
   let settingsOpen = false;
   let alertBanner = null; // { title, body, phase }
   let runtime = createInitialRuntime();
@@ -83,7 +95,11 @@
   function phaseDurationMs(phase, settings = getSettings()) {
     if (phase === "short_break") return settings.shortBreakMin * 60 * 1000;
     if (phase === "long_break") return settings.longBreakMin * 60 * 1000;
-    return settings.focusMin * 60 * 1000;
+    const focusMin =
+      runtime && runtime.activeTask && runtime.taskDurationMin
+        ? clampMinutes(runtime.taskDurationMin, settings.focusMin)
+        : settings.focusMin;
+    return focusMin * 60 * 1000;
   }
 
   function formatMMSS(ms) {
@@ -91,6 +107,23 @@
     const m = Math.floor(totalSec / 60);
     const s = totalSec % 60;
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function formatTime12h(hhmm) {
+    const parts = String(hhmm || "09:00").split(":").map(Number);
+    const h = Number.isFinite(parts[0]) ? parts[0] : 9;
+    const m = Number.isFinite(parts[1]) ? parts[1] : 0;
+    const ampm = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 || 12;
+    return `${h12}:${String(m).padStart(2, "0")} ${ampm}`;
+  }
+
+  function formatDaysSummary(days) {
+    const arr = Array.isArray(days) ? [...days].sort((a, b) => a - b) : [];
+    if (arr.length === 0 || arr.length === 7) return "Every day";
+    if (arr.length === 5 && arr.join(",") === "1,2,3,4,5") return "Mon–Fri";
+    if (arr.length === 2 && arr.join(",") === "0,6") return "Weekends";
+    return arr.map(d => DAY_NAMES[d] || "").filter(Boolean).join(", ");
   }
 
   function esc(str) {
@@ -103,7 +136,7 @@
   }
 
   function createInitialRuntime() {
-    const dur = phaseDurationMs("focus", DEFAULT_SETTINGS);
+    const dur = DEFAULT_SETTINGS.focusMin * 60 * 1000;
     return {
       phase: "focus",
       running: false,
@@ -112,6 +145,8 @@
       totalMs: dur,
       completedInCycle: 0,
       completedToday: 0,
+      activeTask: "",
+      taskDurationMin: null,
       date: todayKey()
     };
   }
@@ -131,7 +166,11 @@
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object" && PHASES[parsed.phase]) {
           const isSameDay = parsed.date === today;
-          const phaseDur = phaseDurationMs(parsed.phase, settings);
+          const activeTask = typeof parsed.activeTask === "string" ? parsed.activeTask : "";
+          const taskDurationMin =
+            activeTask && typeof parsed.taskDurationMin === "number" && parsed.taskDurationMin > 0
+              ? clampMinutes(parsed.taskDurationMin, settings.focusMin)
+              : null;
           runtime = {
             phase: parsed.phase,
             running: Boolean(parsed.running && typeof parsed.endAt === "number"),
@@ -139,13 +178,15 @@
             remainingMs:
               typeof parsed.remainingMs === "number" && Number.isFinite(parsed.remainingMs)
                 ? Math.max(0, parsed.remainingMs)
-                : phaseDur,
+                : settings.focusMin * 60 * 1000,
             totalMs:
               typeof parsed.totalMs === "number" && parsed.totalMs > 0
                 ? parsed.totalMs
-                : phaseDur,
+                : settings.focusMin * 60 * 1000,
             completedInCycle: Math.max(0, Math.min(4, Number(parsed.completedInCycle) || 0)),
             completedToday: isSameDay ? Math.max(0, Number(parsed.completedToday) || 0) : 0,
+            activeTask,
+            taskDurationMin,
             date: today
           };
           if (runtime.running) {
@@ -157,7 +198,7 @@
       }
     } catch (_) {}
 
-    const dur = phaseDurationMs("focus", settings);
+    const dur = settings.focusMin * 60 * 1000;
     runtime = {
       phase: "focus",
       running: false,
@@ -166,18 +207,89 @@
       totalMs: dur,
       completedInCycle: 0,
       completedToday: 0,
+      activeTask: "",
+      taskDurationMin: null,
       date: today
     };
   }
 
-  /* -------------------- Sound & Visual / Browser Alerts -------------------- */
+  /* -------------------- Native Android Bridge Helpers -------------------- */
+  function isNativeAndroid() {
+    return Boolean(window.ColdStartBridge && typeof window.ColdStartBridge.syncReminders === "function");
+  }
+
+  function getNotificationPermissionState() {
+    if (isNativeAndroid()) {
+      try {
+        if (typeof window.ColdStartBridge.hasNotificationPermission === "function") {
+          return window.ColdStartBridge.hasNotificationPermission() ? "granted" : "default";
+        }
+      } catch (_) {}
+      return "granted";
+    }
+    if (typeof Notification !== "undefined" && typeof location !== "undefined" && location.protocol.startsWith("http")) {
+      return Notification.permission;
+    }
+    return "unsupported";
+  }
+
+  async function requestNotificationPermission() {
+    if (isNativeAndroid()) {
+      try {
+        if (typeof window.ColdStartBridge.requestNotificationPermission === "function") {
+          const res = window.ColdStartBridge.requestNotificationPermission();
+          if (res === "granted") hooks.showToast("Phone notifications enabled ✓");
+          else if (res === "prompted") hooks.showToast("Allow notifications on your phone prompt");
+          hooks.onViewUpdate();
+          return res;
+        }
+      } catch (_) {}
+      return "granted";
+    }
+    try {
+      if (typeof Notification === "undefined" || !location.protocol.startsWith("http")) {
+        hooks.showToast("In-app visual & sound alerts are active");
+        return "unsupported";
+      }
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        hooks.showToast("Browser notifications enabled ✓");
+      } else {
+        hooks.showToast("Browser notifications blocked — in-app alerts still active");
+      }
+      hooks.onViewUpdate();
+      return perm;
+    } catch (_) {
+      return "denied";
+    }
+  }
+
+  function scheduleNativeSessionEnd() {
+    if (!isNativeAndroid() || typeof window.ColdStartBridge.scheduleSessionEnd !== "function") return;
+    if (!runtime.running || runtime.phase !== "focus" || typeof runtime.endAt !== "number") return;
+    const settings = getSettings();
+    const isLongBreakNext = runtime.completedInCycle + 1 >= settings.longBreakEvery;
+    const breakMin = isLongBreakNext ? settings.longBreakMin : settings.shortBreakMin;
+    const taskName = runtime.activeTask || "Pomodoro";
+    try {
+      window.ColdStartBridge.scheduleSessionEnd(taskName, Math.round(runtime.endAt), breakMin);
+    } catch (_) {}
+  }
+
+  function cancelNativeSessionEnd() {
+    if (!isNativeAndroid() || typeof window.ColdStartBridge.cancelSessionEnd !== "function") return;
+    try {
+      window.ColdStartBridge.cancelSessionEnd();
+    } catch (_) {}
+  }
+
+  /* -------------------- Sound & Visual / OS Notifications -------------------- */
   function playPomodoroChime(finishedPhase) {
     if (hooks.isSoundEnabled && !hooks.isSoundEnabled()) return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
       const ctx = new AudioCtx();
-      // Distinct warm chime: ascending triad for Focus complete, gentle two-tone for Break complete
       const notes =
         finishedPhase === "focus"
           ? [523.25, 659.25, 783.99, 1046.5]
@@ -200,38 +312,206 @@
     } catch (_) {}
   }
 
-  function sendBrowserNotification(title, body) {
+  function sendOsOrBrowserNotification(title, body, data = null) {
+    // 1. Native Android Bridge notification
+    if (isNativeAndroid() && typeof window.ColdStartBridge.showNotification === "function") {
+      try {
+        window.ColdStartBridge.showNotification(
+          title,
+          body,
+          data?.task || "",
+          Number(data?.durationMin) || 0
+        );
+      } catch (_) {}
+      return;
+    }
+
+    // 2. Web PWA Service Worker notification (supports "Start Now" action button + deep-link)
     try {
       if (
-        typeof Notification !== "undefined" &&
-        Notification.permission === "granted" &&
-        location.protocol.startsWith("http")
+        typeof Notification === "undefined" ||
+        Notification.permission !== "granted" ||
+        !location.protocol.startsWith("http")
       ) {
-        new Notification(title, {
-          body,
-          icon: "./icon-192.png",
-          tag: "coldstart-pomodoro"
-        });
+        return;
+      }
+      const options = {
+        body,
+        icon: "./icon-192.png",
+        badge: "./icon-192.png",
+        tag: data?.tag || "coldstart-pomodoro",
+        data: data || { openPomodoro: true }
+      };
+      if (data?.includeStartAction) {
+        options.actions = [{ action: "start-now", title: "Start Now" }];
+      }
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.ready
+          .then(reg => {
+            if (reg && typeof reg.showNotification === "function") {
+              return reg.showNotification(title, options);
+            }
+            new Notification(title, options);
+          })
+          .catch(() => {
+            try { new Notification(title, options); } catch (_) {}
+          });
+      } else {
+        new Notification(title, options);
       }
     } catch (_) {}
   }
 
-  async function requestNotificationPermission() {
+  /* -------------------- Web Foreground Reminder Scheduler -------------------- */
+  function readFiredMap() {
     try {
-      if (typeof Notification === "undefined" || !location.protocol.startsWith("http")) {
-        hooks.showToast("In-app visual & sound alerts are active");
-        return "unsupported";
-      }
-      const perm = await Notification.requestPermission();
-      if (perm === "granted") {
-        hooks.showToast("Browser alerts enabled ✓");
-      } else {
-        hooks.showToast("Browser alerts blocked — in-app alerts still active");
-      }
-      hooks.onViewUpdate();
-      return perm;
+      const raw = localStorage.getItem(FIRED_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
     } catch (_) {
-      return "denied";
+      return {};
+    }
+  }
+
+  function markReminderFired(fireKey) {
+    try {
+      const map = readFiredMap();
+      const today = todayKey();
+      // Keep only today's fired markers to avoid storage bloat
+      const cleaned = {};
+      for (const [k, v] of Object.entries(map)) {
+        if (String(k).includes(today)) cleaned[k] = v;
+      }
+      cleaned[fireKey] = Date.now();
+      localStorage.setItem(FIRED_STORAGE_KEY, JSON.stringify(cleaned));
+    } catch (_) {}
+  }
+
+  function checkWebReminders() {
+    // Native Android handles scheduled reminders via AlarmManager + ReminderReceiver
+    if (isNativeAndroid()) return;
+    const reminders = hooks.getReminders ? hooks.getReminders() : [];
+    if (!Array.isArray(reminders) || reminders.length === 0) return;
+
+    const now = new Date();
+    const dow = now.getDay(); // 0=Sun..6=Sat
+    const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const today = todayKey();
+    const fired = readFiredMap();
+
+    for (const rem of reminders) {
+      if (!rem.enabled || rem.deletedAt) continue;
+      if (rem.time !== hhmm) continue;
+      const days = Array.isArray(rem.days) && rem.days.length > 0 ? rem.days : [0, 1, 2, 3, 4, 5, 6];
+      if (!days.includes(dow)) continue;
+
+      const fireKey = `${rem.id}@${today}_${hhmm}`;
+      if (fired[fireKey]) continue;
+
+      markReminderFired(fireKey);
+      const title = `Time to ${rem.task}!`;
+      const body = `Stay consistent — tap to start your ${rem.durationMin}-minute Pomodoro session.`;
+      playPomodoroChime("focus");
+      hooks.showToast(`${title} (${rem.durationMin}m)`);
+      sendOsOrBrowserNotification(title, body, {
+        openPomodoro: true,
+        task: rem.task,
+        durationMin: rem.durationMin,
+        reminderId: rem.id,
+        includeStartAction: true,
+        tag: `coldstart-rem-${rem.id}`
+      });
+    }
+  }
+
+  function startWebReminderWatcher() {
+    if (webReminderTimer) clearInterval(webReminderTimer);
+    if (isNativeAndroid()) return;
+    webReminderTimer = setInterval(checkWebReminders, 15000);
+  }
+
+  /* -------------------- Deep-Link Handling (Android + Web PWA) -------------------- */
+  function openFromNotification(payload) {
+    if (!payload || typeof payload !== "object") return false;
+    const settings = getSettings();
+    const task = typeof payload.task === "string" ? payload.task.trim() : "";
+    const hasTask = task.length > 0;
+    const durationMin =
+      payload.durationMin !== undefined && payload.durationMin !== null && Number(payload.durationMin) > 0
+        ? clampMinutes(payload.durationMin, settings.focusMin)
+        : settings.focusMin;
+    const autoStart = Boolean(payload.autoStart);
+
+    if (hasTask) {
+      stopTicker();
+      cancelNativeSessionEnd();
+      alertBanner = null;
+      runtime.activeTask = task;
+      runtime.taskDurationMin = durationMin;
+      runtime.phase = "focus";
+      runtime.totalMs = durationMin * 60 * 1000;
+      runtime.remainingMs = runtime.totalMs;
+      runtime.running = false;
+      runtime.endAt = null;
+      runtime.date = todayKey();
+      saveRuntime();
+    }
+
+    if (typeof hooks.onOpenPomodoro === "function") {
+      hooks.onOpenPomodoro();
+    }
+
+    if (hasTask && autoStart) {
+      start();
+      hooks.showToast(`Started ${task} (${durationMin}m) 🔥`);
+    } else if (hasTask) {
+      updateDocumentTitleAndPill();
+      hooks.onViewUpdate();
+      hooks.showToast(`Loaded "${task}" (${durationMin}m) — tap Start!`);
+    }
+    return true;
+  }
+
+  function checkNativeLaunch() {
+    if (!window.ColdStartBridge || typeof window.ColdStartBridge.consumePendingLaunch !== "function") {
+      return false;
+    }
+    try {
+      const raw = window.ColdStartBridge.consumePendingLaunch();
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return openFromNotification(parsed);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function checkUrlDeepLink() {
+    if (typeof window === "undefined" || !window.location?.search) return false;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get("tab");
+      const task = params.get("task");
+      if (tab !== "pomodoro" && !task) return false;
+
+      const durationMin = Number(params.get("duration") || params.get("durationMin") || 0);
+      const autoStart = params.get("autostart") === "1" || params.get("autostart") === "true";
+      const reminderId = params.get("reminderId") || "";
+
+      try {
+        history.replaceState(null, "", window.location.pathname + window.location.hash);
+      } catch (_) {}
+
+      return openFromNotification({
+        openPomodoro: true,
+        task: task || "",
+        durationMin: durationMin > 0 ? durationMin : undefined,
+        autoStart,
+        reminderId
+      });
+    } catch (_) {
+      return false;
     }
   }
 
@@ -260,8 +540,9 @@
     const meta = PHASES[runtime.phase] || PHASES.focus;
 
     if (typeof document !== "undefined") {
+      const titleTag = runtime.phase === "focus" && runtime.activeTask ? runtime.activeTask : meta.shortLabel;
       document.title = runtime.running
-        ? `${formatMMSS(rem)} · ${meta.shortLabel} — ColdStart`
+        ? `${formatMMSS(rem)} · ${titleTag} — ColdStart`
         : "ColdStart";
 
       const pill = document.getElementById("pomo-live-pill");
@@ -269,7 +550,7 @@
         if (runtime.running) {
           pill.textContent = `⏱ ${formatMMSS(rem)}`;
           pill.style.setProperty("--pomo-accent", meta.accent);
-          pill.title = `${meta.label} running — tap to open Pomodoro`;
+          pill.title = `${titleTag} running — tap to open Pomodoro`;
           pill.classList.remove("hidden");
         } else {
           pill.classList.add("hidden");
@@ -317,10 +598,12 @@
       runtime.running = true;
       runtime.endAt = Date.now() + dur;
       startTicker();
+      scheduleNativeSessionEnd();
     } else {
       runtime.running = false;
       runtime.endAt = null;
       stopTicker();
+      cancelNativeSessionEnd();
     }
 
     saveRuntime();
@@ -332,6 +615,7 @@
     const settings = getSettings();
     const finishedPhase = runtime.phase;
     stopTicker();
+    cancelNativeSessionEnd();
     runtime.running = false;
     runtime.endAt = null;
     runtime.remainingMs = 0;
@@ -350,14 +634,15 @@
     if (finishedPhase === "focus") {
       runtime.completedToday += 1;
       runtime.completedInCycle = Math.min(settings.longBreakEvery, runtime.completedInCycle + 1);
+      const taskPrefix = runtime.activeTask || "Focus";
       if (runtime.completedInCycle >= settings.longBreakEvery) {
         nextPhase = "long_break";
-        title = "4 Focus Sessions Complete!";
-        body = `Time for a ${settings.longBreakMin}-minute long break.`;
+        title = `${taskPrefix} session complete!`;
+        body = `4 sessions done — take a ${settings.longBreakMin}-minute long break.`;
       } else {
         nextPhase = "short_break";
-        title = `Focus Session ${runtime.completedInCycle} Complete`;
-        body = `Take a ${settings.shortBreakMin}-minute short break.`;
+        title = `${taskPrefix} session complete!`;
+        body = `Take a ${settings.shortBreakMin}-minute break.`;
       }
       autoStart = settings.autoStartBreaks;
     } else if (finishedPhase === "long_break") {
@@ -371,13 +656,20 @@
       autoStart = settings.autoStartFocus;
       const upcoming = Math.min(settings.longBreakEvery, runtime.completedInCycle + 1);
       title = "Short Break Finished";
-      body = `Ready for Focus Session ${upcoming} of ${settings.longBreakEvery}.`;
+      body = runtime.activeTask
+        ? `Ready for ${runtime.activeTask} (Session ${upcoming} of ${settings.longBreakEvery}).`
+        : `Ready for Focus Session ${upcoming} of ${settings.longBreakEvery}.`;
     }
 
     alertBanner = { title, body, phase: nextPhase };
     playPomodoroChime(finishedPhase);
-    hooks.showToast(`${title} — ${body}`);
-    sendBrowserNotification(`ColdStart · ${title}`, body);
+    hooks.showToast(`${title} ${body}`);
+    sendOsOrBrowserNotification(title, body, {
+      openPomodoro: true,
+      task: runtime.activeTask || "",
+      durationMin: runtime.taskDurationMin || settings.focusMin,
+      tag: "coldstart-pomo-complete"
+    });
 
     transitionToPhase(nextPhase, { autoStart, resetCycle });
   }
@@ -413,6 +705,7 @@
     runtime.endAt = Date.now() + runtime.remainingMs;
     saveRuntime();
     startTicker();
+    scheduleNativeSessionEnd();
     updateDocumentTitleAndPill();
     hooks.onViewUpdate();
   }
@@ -423,6 +716,7 @@
     runtime.endAt = null;
     runtime.running = false;
     stopTicker();
+    cancelNativeSessionEnd();
     saveRuntime();
     updateDocumentTitleAndPill();
     hooks.onViewUpdate();
@@ -436,6 +730,7 @@
   function reset() {
     const dur = phaseDurationMs(runtime.phase);
     stopTicker();
+    cancelNativeSessionEnd();
     alertBanner = null;
     runtime.running = false;
     runtime.endAt = null;
@@ -449,6 +744,7 @@
   function skip() {
     const settings = getSettings();
     alertBanner = null;
+    cancelNativeSessionEnd();
     if (runtime.phase === "focus") {
       const nextCount = Math.min(settings.longBreakEvery, runtime.completedInCycle + 1);
       runtime.completedInCycle = nextCount;
@@ -468,11 +764,23 @@
     transitionToPhase(phaseId, { autoStart: false, resetCycle });
   }
 
+  function clearActiveTask() {
+    runtime.activeTask = "";
+    runtime.taskDurationMin = null;
+    if (!runtime.running && runtime.phase === "focus") {
+      const dur = phaseDurationMs("focus");
+      runtime.totalMs = dur;
+      runtime.remainingMs = dur;
+    }
+    saveRuntime();
+    updateDocumentTitleAndPill();
+    hooks.onViewUpdate();
+  }
+
   function applySettings(nextRaw) {
     const next = normalizeSettings(nextRaw);
     hooks.savePomodoroSettings(next);
 
-    // If timer is paused/idle at full duration (or not started), immediately reflect updated duration
     if (!runtime.running) {
       const newDur = phaseDurationMs(runtime.phase, next);
       runtime.totalMs = newDur;
@@ -485,7 +793,244 @@
     return next;
   }
 
+  /* -------------------- Add / Edit Reminder Modal -------------------- */
+  function openReminderModal(reminderId = null) {
+    const reminders = hooks.getReminders ? hooks.getReminders() : [];
+    const existing = reminderId ? reminders.find(r => r.id === reminderId) : null;
+    const settings = getSettings();
+    const habits = hooks.getHabits ? hooks.getHabits() : [];
+
+    const rem = existing || {
+      id: null,
+      task: "",
+      durationMin: settings.focusMin,
+      time: "20:00",
+      days: [1, 2, 3, 4, 5],
+      enabled: true
+    };
+    const selectedDays = new Set(Array.isArray(rem.days) ? rem.days : [1, 2, 3, 4, 5]);
+
+    const habitNames = Array.from(
+      new Set([
+        ...habits.map(h => h.name).filter(Boolean),
+        "Read",
+        "Deep Work",
+        "Coding"
+      ])
+    ).slice(0, 6);
+
+    hooks.openModal(`
+      <div class="modal-head">
+        <h3 class="modal-title">${existing ? "Edit Reminder" : "New Focus Reminder"}</h3>
+        <button type="button" class="icon-btn" data-action="close-modal">✕</button>
+      </div>
+      <form id="pomo-reminder-form">
+        <div class="field">
+          <label for="rf-task">Task / Habit Name</label>
+          <input id="rf-task" class="input" type="text" required maxlength="40" placeholder="e.g. Read, Deep Work, Coding" value="${esc(rem.task)}" />
+          <div class="rem-quick-chips">
+            ${habitNames.map(n => `<button type="button" class="rem-chip" data-pick-task="${esc(n)}">${esc(n)}</button>`).join("")}
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="rf-dur">Pomodoro (min)</label>
+            <input id="rf-dur" class="input" type="number" min="1" max="120" required value="${rem.durationMin}" />
+          </div>
+          <div class="field">
+            <label for="rf-time">Time</label>
+            <input id="rf-time" class="input" type="time" required value="${esc(rem.time)}" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <label style="margin:0">Repeat Days</label>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn-ghost btn-sm" id="rf-weekdays" style="height:26px;font-size:11px;padding:0 8px">Mon–Fri</button>
+              <button type="button" class="btn-ghost btn-sm" id="rf-everyday" style="height:26px;font-size:11px;padding:0 8px">Every day</button>
+            </div>
+          </div>
+          <div class="rem-days-picker">
+            ${DAY_SHORT.map((lbl, idx) => `
+              <button type="button" class="rem-day-pill ${selectedDays.has(idx) ? "active" : ""}" data-pick-day="${idx}" aria-label="${DAY_NAMES[idx]}">
+                ${lbl}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <label class="pomo-toggle-row" style="margin-bottom:6px">
+          <span>Reminder enabled</span>
+          <input id="rf-enabled" type="checkbox" ${rem.enabled ? "checked" : ""} />
+        </label>
+
+        <div class="rem-preview-box" id="rf-preview"></div>
+
+        <div class="modal-footer">
+          ${existing ? `<button type="button" class="btn-danger" style="margin-right:auto" id="rf-delete-rem">Delete</button>` : ""}
+          <button type="button" class="btn-ghost" data-action="close-modal">Cancel</button>
+          <button type="submit" class="btn-gold">Save Reminder</button>
+        </div>
+      </form>
+    `);
+
+    const sheet = document.querySelector(".modal-sheet");
+    if (!sheet) return;
+    const taskInp = sheet.querySelector("#rf-task");
+    const durInp = sheet.querySelector("#rf-dur");
+    const timeInp = sheet.querySelector("#rf-time");
+    const enabledInp = sheet.querySelector("#rf-enabled");
+    const previewEl = sheet.querySelector("#rf-preview");
+
+    function updatePreview() {
+      const t = taskInp.value.trim() || "Focus";
+      const d = clampMinutes(durInp.value, settings.focusMin);
+      previewEl.innerHTML = `
+        <div class="rem-preview-title">🔔 Time to ${esc(t)}!</div>
+        <div class="rem-preview-body">Stay consistent — tap to start your ${d}-minute Pomodoro session.</div>
+      `;
+    }
+
+    function syncDayButtons() {
+      sheet.querySelectorAll("[data-pick-day]").forEach(btn => {
+        btn.classList.toggle("active", selectedDays.has(Number(btn.dataset.pickDay)));
+      });
+    }
+
+    updatePreview();
+    taskInp.addEventListener("input", updatePreview);
+    durInp.addEventListener("input", updatePreview);
+
+    sheet.querySelectorAll("[data-pick-task]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        taskInp.value = btn.dataset.pickTask;
+        updatePreview();
+      });
+    });
+
+    sheet.querySelectorAll("[data-pick-day]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.pickDay);
+        if (selectedDays.has(idx)) {
+          if (selectedDays.size > 1) selectedDays.delete(idx);
+        } else {
+          selectedDays.add(idx);
+        }
+        syncDayButtons();
+      });
+    });
+
+    sheet.querySelector("#rf-weekdays").addEventListener("click", () => {
+      selectedDays.clear();
+      [1, 2, 3, 4, 5].forEach(d => selectedDays.add(d));
+      syncDayButtons();
+    });
+
+    sheet.querySelector("#rf-everyday").addEventListener("click", () => {
+      selectedDays.clear();
+      [0, 1, 2, 3, 4, 5, 6].forEach(d => selectedDays.add(d));
+      syncDayButtons();
+    });
+
+    if (existing) {
+      sheet.querySelector("#rf-delete-rem").addEventListener("click", () => {
+        hooks.deleteReminder(existing.id);
+        hooks.closeModal();
+        hooks.onViewUpdate();
+        hooks.showToast("Reminder deleted");
+      });
+    }
+
+    sheet.querySelector("#pomo-reminder-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const task = taskInp.value.trim();
+      if (!task) return;
+      const durationMin = clampMinutes(durInp.value, settings.focusMin);
+      const time = timeInp.value || "20:00";
+      const days = Array.from(selectedDays).sort((a, b) => a - b);
+      const enabled = enabledInp.checked;
+
+      // Request notification permission cleanly when saving an enabled reminder
+      if (enabled && getNotificationPermissionState() === "default") {
+        await requestNotificationPermission();
+      }
+
+      hooks.saveReminder({
+        id: existing ? existing.id : null,
+        task,
+        durationMin,
+        time,
+        days: days.length > 0 ? days : [0, 1, 2, 3, 4, 5, 6],
+        enabled
+      });
+      hooks.closeModal();
+      hooks.onViewUpdate();
+      hooks.showToast(existing ? "Reminder updated ✓" : `Reminder set for ${formatTime12h(time)} ✓`);
+    });
+  }
+
   /* -------------------- View Renderer & Event Binding -------------------- */
+  function renderRemindersSection() {
+    const reminders = (hooks.getReminders ? hooks.getReminders() : [])
+      .slice()
+      .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+    const perm = getNotificationPermissionState();
+
+    const permBanner =
+      perm === "denied"
+        ? `<div class="rem-perm-note">Notifications are blocked in device/browser settings. Enable them to receive background alerts.</div>`
+        : perm === "default" && reminders.length > 0
+          ? `<div class="rem-perm-note">
+               <span>Enable notifications so reminders alert you on time.</span>
+               <button type="button" class="btn-ghost btn-sm" id="pomo-req-perm" style="height:28px;font-size:11px">Allow</button>
+             </div>`
+          : "";
+
+    const listHtml =
+      reminders.length === 0
+        ? `<div class="rem-empty">
+             <p>Schedule task-specific focus reminders (e.g., <strong>Read · 15m</strong> at 8:00 PM). Tap any notification to launch directly into that Pomodoro session.</p>
+           </div>`
+        : reminders
+            .map(rem => `
+              <div class="rem-item ${rem.enabled ? "" : "is-disabled"}">
+                <button type="button" class="rem-main" data-rem-load="${esc(rem.id)}" title="Load into Pomodoro timer">
+                  <div class="rem-title-row">
+                    <span class="rem-task-name">${esc(rem.task)}</span>
+                    <span class="rem-dur-pill">${rem.durationMin}m</span>
+                  </div>
+                  <div class="rem-sub-row">
+                    <span>⏰ ${esc(formatTime12h(rem.time))}</span>
+                    <span>·</span>
+                    <span>${esc(formatDaysSummary(rem.days))}</span>
+                  </div>
+                </button>
+                <div class="rem-actions">
+                  <input type="checkbox" class="rem-switch" data-rem-toggle="${esc(rem.id)}" ${rem.enabled ? "checked" : ""} aria-label="Enable ${esc(rem.task)} reminder" />
+                  <button type="button" class="icon-btn rem-icon-btn" data-rem-edit="${esc(rem.id)}" aria-label="Edit reminder">✎</button>
+                  <button type="button" class="icon-btn rem-icon-btn" data-rem-delete="${esc(rem.id)}" aria-label="Delete reminder">✕</button>
+                </div>
+              </div>
+            `)
+            .join("");
+
+    return `
+      <section class="card rem-card" aria-label="Consistency Reminders">
+        <div class="section-head" style="margin:0 0 10px">
+          <div>
+            <h3 class="section-title">Consistency Reminders</h3>
+            <span class="section-meta">${isNativeAndroid() ? "Native phone alarms · works when closed" : "Task-linked Pomodoro alerts"}</span>
+          </div>
+          <button type="button" class="btn-gold btn-sm" id="pomo-add-reminder">+ Reminder</button>
+        </div>
+        ${permBanner}
+        ${listHtml}
+      </section>
+    `;
+  }
+
   function renderView() {
     const settings = getSettings();
     const meta = PHASES[runtime.phase] || PHASES.focus;
@@ -518,19 +1063,16 @@
       return `<span class="pomo-dot ${filled ? "filled" : ""} ${active ? "current" : ""}" aria-hidden="true"></span>`;
     }).join("");
 
-    const notifSupported =
-      typeof Notification !== "undefined" &&
-      typeof location !== "undefined" &&
-      location.protocol.startsWith("http");
-    const notifPerm = notifSupported ? Notification.permission : "unsupported";
-
+    const activeFocusMin =
+      runtime.activeTask && runtime.taskDurationMin ? runtime.taskDurationMin : settings.focusMin;
+    const notifPerm = getNotificationPermissionState();
     const stateText = runtime.running ? "Running" : rem < total ? "Paused" : "Ready";
 
     return `
       <section class="card pomo-card" style="--pomo-accent:${meta.accent};--pomo-glow:${meta.glow}">
         <div class="pomo-mode-row" role="tablist" aria-label="Pomodoro mode">
           <button type="button" class="pomo-mode-btn ${runtime.phase === "focus" ? "active" : ""}" data-pomo-phase="focus">
-            Focus (${settings.focusMin}m)
+            Focus (${activeFocusMin}m)
           </button>
           <button type="button" class="pomo-mode-btn ${runtime.phase === "short_break" ? "active" : ""}" data-pomo-phase="short_break">
             Short (${settings.shortBreakMin}m)
@@ -539,6 +1081,13 @@
             Long (${settings.longBreakMin}m)
           </button>
         </div>
+
+        ${runtime.activeTask ? `
+          <div class="pomo-task-pill" id="pomo-active-task">
+            <span>🎯 <strong>${esc(runtime.activeTask)}</strong> · ${activeFocusMin}m</span>
+            <button type="button" class="pomo-task-clear" id="pomo-clear-task" aria-label="Clear active task">✕</button>
+          </div>
+        ` : ""}
 
         ${alertBanner ? `
           <div class="pomo-alert-banner" role="alert">
@@ -581,6 +1130,8 @@
         </div>
       </section>
 
+      ${renderRemindersSection()}
+
       <details class="card pomo-settings-card" id="pomo-settings-details" ${settingsOpen ? "open" : ""}>
         <summary class="pomo-settings-summary">
           <span>⚙️ Timer Settings</span>
@@ -612,9 +1163,9 @@
           </label>
 
           <div class="pomo-settings-actions">
-            ${notifSupported && notifPerm === "default" ? `
-              <button type="button" class="btn-ghost btn-sm" id="pomo-enable-notif">🔔 Browser Alerts</button>
-            ` : notifSupported && notifPerm === "granted" ? `
+            ${notifPerm === "default" ? `
+              <button type="button" class="btn-ghost btn-sm" id="pomo-enable-notif">🔔 Enable Alerts</button>
+            ` : notifPerm === "granted" ? `
               <span class="section-meta" style="color:var(--green)">🔔 Alerts enabled</span>
             ` : `
               <span class="section-meta">Long break every 4 focus sessions</span>
@@ -642,6 +1193,9 @@
     const skipBtn = root.querySelector("#pomo-skip");
     if (skipBtn) skipBtn.addEventListener("click", skip);
 
+    const clearTaskBtn = root.querySelector("#pomo-clear-task");
+    if (clearTaskBtn) clearTaskBtn.addEventListener("click", clearActiveTask);
+
     const dismissBtn = root.querySelector("#pomo-dismiss-alert");
     if (dismissBtn) {
       dismissBtn.addEventListener("click", () => {
@@ -650,6 +1204,47 @@
       });
     }
 
+    // Consistency Reminders bindings
+    const addRemBtn = root.querySelector("#pomo-add-reminder");
+    if (addRemBtn) addRemBtn.addEventListener("click", () => openReminderModal(null));
+
+    const reqPermBtn = root.querySelector("#pomo-req-perm");
+    if (reqPermBtn) reqPermBtn.addEventListener("click", requestNotificationPermission);
+
+    root.querySelectorAll("[data-rem-load]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const reminders = hooks.getReminders ? hooks.getReminders() : [];
+        const rem = reminders.find(r => r.id === btn.dataset.remLoad);
+        if (rem) {
+          openFromNotification({ task: rem.task, durationMin: rem.durationMin, autoStart: false, reminderId: rem.id });
+        }
+      });
+    });
+
+    root.querySelectorAll("[data-rem-toggle]").forEach(chk => {
+      chk.addEventListener("change", async () => {
+        const updated = hooks.toggleReminder(chk.dataset.remToggle);
+        if (updated?.enabled && getNotificationPermissionState() === "default") {
+          await requestNotificationPermission();
+        }
+        hooks.onViewUpdate();
+        hooks.showToast(updated?.enabled ? "Reminder enabled ✓" : "Reminder paused");
+      });
+    });
+
+    root.querySelectorAll("[data-rem-edit]").forEach(btn => {
+      btn.addEventListener("click", () => openReminderModal(btn.dataset.remEdit));
+    });
+
+    root.querySelectorAll("[data-rem-delete]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        hooks.deleteReminder(btn.dataset.remDelete);
+        hooks.onViewUpdate();
+        hooks.showToast("Reminder deleted");
+      });
+    });
+
+    // Collapsible Timer Settings bindings
     const detailsEl = root.querySelector("#pomo-settings-details");
     if (detailsEl) {
       detailsEl.addEventListener("toggle", () => {
@@ -681,6 +1276,7 @@
     hooks = { ...hooks, ...(nextHooks || {}) };
     loadRuntime();
     updateDocumentTitleAndPill();
+    startWebReminderWatcher();
 
     const pill = document.getElementById("pomo-live-pill");
     if (pill && !pill.dataset.bound) {
@@ -689,13 +1285,29 @@
         if (typeof hooks.onOpenPomodoro === "function") hooks.onOpenPomodoro();
       });
     }
+
+    // Listen for Service Worker notificationclick deep-link messages on web
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator && !window.__coldstartSwMsgBound) {
+      window.__coldstartSwMsgBound = true;
+      navigator.serviceWorker.addEventListener("message", event => {
+        if (event.data && event.data.type === "POMODORO_DEEP_LINK") {
+          openFromNotification(event.data);
+        }
+      });
+    }
+
+    // Check cold-launch deep-links from Android notification OR Web notification URL
+    if (!checkNativeLaunch()) {
+      checkUrlDeepLink();
+    }
   }
 
   /* -------------------- Background Reconcile on Wake / Tab Focus -------------------- */
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible" && runtime.running) {
-        tick();
+      if (document.visibilityState === "visible") {
+        if (runtime.running) tick();
+        checkWebReminders();
       }
     });
   }
@@ -718,7 +1330,11 @@
     reset,
     skip,
     selectPhase,
+    clearActiveTask,
     applySettings,
+    openReminderModal,
+    openFromNotification,
+    checkNativeLaunch,
     getState: () => ({ ...runtime, remainingMs: getRemainingMs(), settings: getSettings() }),
     _reconcile: tick
   };

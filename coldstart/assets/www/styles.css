@@ -1538,3 +1538,209 @@ button:active {
   gap: 8px;
   margin-top: 4px;
 }
+
+/* Active Linked Task Pill inside Pomodoro Card */
+.pomo-task-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 12px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(245, 185, 66, 0.34);
+  color: var(--gold-bright);
+  font-size: 12px;
+}
+
+.pomo-task-clear {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text-sec);
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Consistency Reminders Card */
+.rem-card {
+  padding: 14px;
+}
+
+.rem-perm-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--gold-bright);
+  background: var(--gold-soft);
+  border: 1px solid rgba(245, 185, 66, 0.25);
+  border-radius: 11px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.rem-empty {
+  border: 1px dashed var(--border);
+  border-radius: 13px;
+  padding: 14px 12px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.rem-empty p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.rem-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: var(--bg-card-2);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+
+.rem-item:last-child {
+  margin-bottom: 0;
+}
+
+.rem-item.is-disabled {
+  opacity: 0.55;
+}
+
+.rem-main {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.rem-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rem-task-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rem-dur-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  color: var(--gold-bright);
+  flex-shrink: 0;
+}
+
+.rem-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.rem-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.rem-switch {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.rem-icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+
+/* Add / Edit Reminder Modal */
+.rem-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.rem-chip {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--bg-card-2);
+  border: 1px solid var(--border);
+  color: var(--text-sec);
+}
+
+.rem-chip:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.rem-days-picker {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.rem-day-pill {
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-card-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rem-day-pill.active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.rem-preview-box {
+  background: #060608;
+  border: 1px solid rgba(245, 185, 66, 0.24);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+
+.rem-preview-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--gold-bright);
+}
+
+.rem-preview-body {
+  font-size: 11.5px;
+  color: var(--text-sec);
+  margin-top: 2px;
+}
