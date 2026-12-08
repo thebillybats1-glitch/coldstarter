@@ -509,15 +509,105 @@
     }, delayMs);
   }
 
+  function parseJwtPayload(token) {
+    try {
+      const part = String(token || "").split(".")[1];
+      if (!part) return null;
+      const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+      const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+      return JSON.parse(atob(padded));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function consumeMagicLinkHash() {
+    if (typeof window === "undefined" || !window.location?.hash) return false;
+    const rawHash = window.location.hash.replace(/^#/, "");
+    if (!rawHash || (!rawHash.includes("access_token=") && !rawHash.includes("error="))) {
+      return false;
+    }
+
+    const params = new URLSearchParams(rawHash);
+    const clearHash = () => {
+      try {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (_) {}
+    };
+
+    const errDesc = params.get("error_description") || params.get("error");
+    if (errDesc) {
+      clearHash();
+      setStatus("error", errDesc.replace(/\+/g, " "));
+      return false;
+    }
+
+    const accessToken = params.get("access_token");
+    if (!accessToken) return false;
+
+    const refreshToken = params.get("refresh_token") || "";
+    const expiresAtParam = Number(params.get("expires_at"));
+    const expiresInParam = Number(params.get("expires_in"));
+    clearHash();
+
+    let user = null;
+    const cfg = getConfig();
+    if (cfg.url && cfg.anonKey) {
+      try {
+        const res = await fetch(`${cfg.url}/auth/v1/user`, {
+          method: "GET",
+          headers: {
+            "apikey": cfg.anonKey,
+            "Authorization": `Bearer ${accessToken}`
+          }
+        });
+        if (res.ok) {
+          const body = await parseResponseBody(res);
+          if (body?.id) {
+            user = { id: body.id, email: body.email || "" };
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!user) {
+      const claims = parseJwtPayload(accessToken);
+      if (claims?.sub) {
+        user = { id: claims.sub, email: claims.email || "" };
+      }
+    }
+
+    if (!user) {
+      setStatus("error", "Could not read user from sign-in link.");
+      return false;
+    }
+
+    saveSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      expires_at: Number.isFinite(expiresAtParam) && expiresAtParam > 0 ? expiresAtParam : undefined,
+      expires_in: Number.isFinite(expiresInParam) && expiresInParam > 0 ? expiresInParam : 3600,
+      user
+    });
+    setStatus("idle", "");
+    syncNow().catch(() => {});
+    return true;
+  }
+
   function configureApp(hooks) {
     appHooks = { ...appHooks, ...(hooks || {}) };
-    if (isConfigured() && isSignedIn() && (typeof navigator === "undefined" || navigator.onLine)) {
-      queueSync(300);
-    } else if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setStatus("offline", "");
-    } else {
-      emitStatus();
-    }
+    consumeMagicLinkHash()
+      .then(consumed => {
+        if (consumed) return;
+        if (isConfigured() && isSignedIn() && (typeof navigator === "undefined" || navigator.onLine)) {
+          queueSync(300);
+        } else if (typeof navigator !== "undefined" && !navigator.onLine) {
+          setStatus("offline", "");
+        } else {
+          emitStatus();
+        }
+      })
+      .catch(() => {});
   }
 
   /* -------------------- Lifecycle Triggers -------------------- */
