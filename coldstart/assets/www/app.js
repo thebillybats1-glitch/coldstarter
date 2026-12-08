@@ -67,13 +67,59 @@
       .replace(/'/g, "&#39;");
   }
 
-  /* -------------------- Sound Chime (Offline Web Audio) -------------------- */
+  /* -------------------- Sound Chime (Offline Web Audio + iOS Unlock) -------------------- */
+  function getSharedAudioCtx() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!window.__coldstartAudioCtx || window.__coldstartAudioCtx.state === "closed") {
+        window.__coldstartAudioCtx = new AudioCtx();
+      }
+      if (window.__coldstartAudioCtx.state === "suspended") {
+        window.__coldstartAudioCtx.resume().catch(() => {});
+      }
+      return window.__coldstartAudioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  window.__coldstartGetAudioCtx = getSharedAudioCtx;
+
+  function unlockAudioOnFirstGesture() {
+    const unlock = () => {
+      const ctx = getSharedAudioCtx();
+      if (ctx) {
+        try {
+          const buf = ctx.createBuffer(1, 1, 22050);
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+        } catch (_) {}
+      }
+      window.removeEventListener("touchstart", unlock, true);
+      window.removeEventListener("pointerdown", unlock, true);
+    };
+    window.addEventListener("touchstart", unlock, { capture: true, passive: true });
+    window.addEventListener("pointerdown", unlock, { capture: true, passive: true });
+  }
+  unlockAudioOnFirstGesture();
+
+  function isIosDevice() {
+    const ua = navigator.userAgent || "";
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function isStandalonePwa() {
+    return Boolean(window.navigator.standalone || window.matchMedia?.("(display-mode: standalone)")?.matches);
+  }
+
   function playChime(type = "step") {
     if (!state.settings.soundEnabled) return;
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      const ctx = getSharedAudioCtx();
+      if (!ctx) return;
       const notes = type === "finish" ? [523.25, 659.25, 783.99] : [587.33, 880];
       notes.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
@@ -89,7 +135,6 @@
         osc.start(start);
         osc.stop(start + 0.38);
       });
-      setTimeout(() => ctx.close().catch(() => {}), 900);
     } catch (_) {}
   }
 
@@ -2112,6 +2157,44 @@
     drawSlide();
   }
 
+  function openIosInstallModal() {
+    openModal(`
+      <div class="modal-head">
+        <h3 class="modal-title">📲 Install ColdStart on iPhone</h3>
+        <button type="button" class="icon-btn" data-action="close-modal">✕</button>
+      </div>
+      <p class="section-meta" style="margin:0 0 12px;line-height:1.45">
+        Install ColdStart as a full-screen, offline-ready iOS app directly from Safari — no App Store required:
+      </p>
+      <div class="qs-feature-list">
+        <div class="qs-feature-item">
+          <span class="qs-feature-emoji">1️⃣</span>
+          <div>
+            <div class="qs-feature-title">Tap the Share button in Safari</div>
+            <div class="qs-feature-desc">Look for the square-with-up-arrow icon (⎋) at the bottom bar of Safari.</div>
+          </div>
+        </div>
+        <div class="qs-feature-item">
+          <span class="qs-feature-emoji">2️⃣</span>
+          <div>
+            <div class="qs-feature-title">Tap "Add to Home Screen"</div>
+            <div class="qs-feature-desc">Scroll down the share sheet and select <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</div>
+          </div>
+        </div>
+        <div class="qs-feature-item">
+          <span class="qs-feature-emoji">3️⃣</span>
+          <div>
+            <div class="qs-feature-title">Launch from your Home Screen</div>
+            <div class="qs-feature-desc">Runs full-screen in AMOLED black with offline support, iOS 16.4+ notifications, and Supabase Cloud Sync.</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-gold" data-action="close-modal">Got it ✓</button>
+      </div>
+    `);
+  }
+
   function openSettingsModal() {
     openModal(`
       <div class="modal-head">
@@ -2128,7 +2211,11 @@
       </div>
       <div class="field" style="display:flex;gap:8px;margin:4px 0 10px">
         <button type="button" class="btn-ghost btn-sm" id="sf-quickstart" style="flex:1">📖 Quick Start Guide</button>
-        ${location.protocol.startsWith("http") ? `<a class="btn-ghost btn-sm" id="sf-download-apk" href="./ColdStart.apk" download="ColdStart.apk" style="flex:1;text-decoration:none">📱 Android APK</a>` : ""}
+        ${!window.ColdStartBridge && location.protocol.startsWith("http")
+          ? (isIosDevice() && !isStandalonePwa()
+              ? `<button type="button" class="btn-ghost btn-sm" id="sf-ios-install" style="flex:1">📲 Install on iPhone</button>`
+              : `<a class="btn-ghost btn-sm" id="sf-download-apk" href="./ColdStart.apk" download="ColdStart.apk" style="flex:1;text-decoration:none">📱 Android APK</a>`)
+          : ""}
       </div>
       <div id="sf-cloud-sync-slot"></div>
       <div class="field" style="margin-top:12px">
@@ -2158,6 +2245,7 @@
     const fileInput = sheet.querySelector("#sf-file");
     renderCloudSyncSection(sheet.querySelector("#sf-cloud-sync-slot"));
     sheet.querySelector("#sf-quickstart")?.addEventListener("click", () => openQuickStartGuide(0));
+    sheet.querySelector("#sf-ios-install")?.addEventListener("click", openIosInstallModal);
 
     function parseBackupInput() {
       const text = backupArea.value.trim();

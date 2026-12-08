@@ -18,9 +18,10 @@
 
 | Platform | Link | Notes |
 | --- | --- | --- |
-| **Web App (Installable PWA)** | https://coldstart0.vercel.app/ | Works offline via Service Worker (`coldstart-v8`); installable to Home Screen / Desktop |
+| **Web & iOS PWA** | https://coldstart0.vercel.app/ | Installable on iPhone/iPad (**Safari → Share → Add to Home Screen**), full safe-area AMOLED support & offline Service Worker (`coldstart-v9`) |
 | **Android APK (Signed)** | [Download ColdStart.apk](https://coldstart0.vercel.app/ColdStart.apk) | Native Android WebView shell (`minSdk 27` / `targetSdk 34`) with native `AlarmManager` notifications & deep-linking |
-| **Direct GitHub APK** | [coldstart/assets/www/ColdStart.apk](./coldstart/assets/www/ColdStart.apk) | Latest signed release build (`v2`/`v3` zipaligned) |
+| **Native iOS App (Swift)** | [ios/](./ios/) · [GitHub Actions IPA](../../actions/workflows/ios-build.yml) | Native SwiftUI + `WKWebView` + `UNUserNotificationCenter` wrapper with automatic macOS `.ipa` CI build |
+| **Direct GitHub APK** | [coldstart/assets/www/ColdStart.apk](./coldstart/assets/www/ColdStart.apk) | Latest signed Android release build (`v2`/`v3` zipaligned) |
 
 ---
 
@@ -46,6 +47,16 @@
 ```text
 ├── README.md
 ├── vercel.json                       # Zero-build static deployment (outputDirectory: coldstart/assets/www)
+├── .github/workflows/ios-build.yml   # macOS CI workflow building ColdStart-iOS-unsigned.ipa via XcodeGen
+├── ios/                              # Native iOS wrapper (SwiftUI + WKWebView + UNUserNotificationCenter)
+│   ├── project.yml                   # XcodeGen project definition (bundles ../coldstart/assets/www)
+│   └── ColdStart/
+│       ├── Info.plist
+│       ├── Assets.xcassets/          # 1024×1024 AppIcon & AMOLED LaunchBackground
+│       └── Sources/
+│           ├── ColdStartApp.swift    # SwiftUI entry point + notification delegate setup
+│           ├── ColdStartWebView.swift# WKWebView + window.ColdStartBridge JS bridge
+│           └── NotificationManager.swift # Recurring UNCalendarNotificationTrigger & Start Now deep-links
 └── coldstart/
     ├── AndroidManifest.xml           # Permissions (INTERNET, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, BOOT_COMPLETED)
     ├── apktool.yml                   # minSdkVersion 27, targetSdkVersion 34
@@ -91,3 +102,13 @@ Copy-Item -Force ColdStart-aligned-debugSigned.apk coldstart\assets\www\ColdStar
 # Install onto a connected Android device via USB Debugging
 .\platform-tools\adb.exe install -r ColdStart-aligned-debugSigned.apk
 ```
+
+### Build Native iOS App (macOS / GitHub Actions)
+- **Option 1 — Instant iPhone Install (No Mac Required):** Open https://coldstart0.vercel.app/ in **Safari** on your iPhone → tap **Share (`⎋`)** → **Add to Home Screen**.
+- **Option 2 — GitHub Actions Unsigned `.ipa`:** Open the **Actions** tab on GitHub → **Build iOS App (.ipa)** → download `ColdStart-iOS-unsigned.ipa` (sideload with AltStore / SideStore / Sideloadly).
+- **Option 3 — Local Xcode on macOS:**
+  ```bash
+  brew install xcodegen
+  cd ios && xcodegen generate
+  open ColdStart.xcodeproj
+  ```

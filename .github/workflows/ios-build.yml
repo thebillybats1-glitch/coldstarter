@@ -1,0 +1,54 @@
+name: Build iOS App (.ipa)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - "coldstart/assets/www/**"
+      - ".github/workflows/ios-build.yml"
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate ColdStart.xcodeproj
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project ColdStart.xcodeproj \
+            -scheme ColdStart \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        working-directory: ios
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/ColdStart.app build/Payload/ColdStart.app
+          cd build
+          zip -r ColdStart-iOS-unsigned.ipa Payload
+
+      - name: Upload ColdStart-iOS-unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ColdStart-iOS-unsigned-ipa
+          path: ios/build/ColdStart-iOS-unsigned.ipa
+          retention-days: 30

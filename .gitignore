@@ -11,9 +11,11 @@ platform-tools-latest-windows.zip
 # Unrelated decompiled APK workspace
 decoded-app/
 
-# Apktool temporary build artifacts
+# Apktool & Xcode temporary build artifacts
 coldstart/build/
 coldstart/dist/
+ios/build/
+ios/ColdStart.xcodeproj/
 
 # OS & editor files
 .DS_Store

@@ -287,9 +287,14 @@
   function playPomodoroChime(finishedPhase) {
     if (hooks.isSoundEnabled && !hooks.isSoundEnabled()) return;
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      const ctx =
+        typeof window.__coldstartGetAudioCtx === "function"
+          ? window.__coldstartGetAudioCtx()
+          : (() => {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              return AudioCtx ? new AudioCtx() : null;
+            })();
+      if (!ctx) return;
       const notes =
         finishedPhase === "focus"
           ? [523.25, 659.25, 783.99, 1046.5]
@@ -308,7 +313,6 @@
         osc.start(start);
         osc.stop(start + 0.45);
       });
-      setTimeout(() => ctx.close().catch(() => {}), 1200);
     } catch (_) {}
   }
 

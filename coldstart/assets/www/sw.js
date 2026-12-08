@@ -1,4 +1,4 @@
-const CACHE_NAME = "coldstart-v8";
+const CACHE_NAME = "coldstart-v9";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const PRECACHE_ASSETS = [
   "./pomodoro.js",
   "./app.js",
   "./manifest.json",
+  "./icon-180.png",
   "./icon-192.png",
   "./icon-512.png"
 ];
