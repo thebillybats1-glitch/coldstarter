@@ -121,6 +121,25 @@
     return out;
   }
 
+  function normalizePomodoroSettings(raw) {
+    if (window.ColdStartPomodoro && typeof window.ColdStartPomodoro.normalizeSettings === "function") {
+      return window.ColdStartPomodoro.normalizeSettings(raw);
+    }
+    const src = raw && typeof raw === "object" ? raw : {};
+    const clamp = (v, fb) => {
+      const n = Math.round(Number(v));
+      return Number.isFinite(n) ? Math.max(1, Math.min(120, n)) : fb;
+    };
+    return {
+      focusMin: clamp(src.focusMin, 25),
+      shortBreakMin: clamp(src.shortBreakMin, 5),
+      longBreakMin: clamp(src.longBreakMin, 15),
+      longBreakEvery: 4,
+      autoStartBreaks: Boolean(src.autoStartBreaks),
+      autoStartFocus: Boolean(src.autoStartFocus)
+    };
+  }
+
   function migrateState(raw, fallbackTs = Date.now()) {
     const base = raw && typeof raw === "object" ? raw : {};
     const rawSettings = base.settings && typeof base.settings === "object" ? base.settings : {};
@@ -128,6 +147,7 @@
     const settings = {
       name: typeof rawSettings.name === "string" && rawSettings.name.trim() ? rawSettings.name : "Friend",
       soundEnabled: rawSettings.soundEnabled !== undefined ? Boolean(rawSettings.soundEnabled) : true,
+      pomodoro: normalizePomodoroSettings(rawSettings.pomodoro),
       updatedAt: toEpochMs(rawSettings.updatedAt, fallbackTs)
     };
 
@@ -342,6 +362,7 @@
       settings: {
         name: "Friend",
         soundEnabled: true,
+        pomodoro: normalizePomodoroSettings(null),
         updatedAt: now
       },
       habits: [
@@ -508,6 +529,7 @@
     return state.routines.filter(r => !r.deletedAt);
   }
   let currentTab = "today";
+  let routinesSubTab = "pomodoro";
   let selectedJournalDate = dateKey();
   let selectedScoreDay = dateKey();
   let showCompletedTodos = false;
@@ -648,7 +670,7 @@
     const titles = {
       today: "ColdStart",
       todos: "To-Dos",
-      routines: "Timed Routines",
+      routines: routinesSubTab === "pomodoro" ? "Pomodoro Focus" : "Timed Routines",
       journal: "Daily Journal",
       score: "Momentum"
     };
@@ -859,6 +881,21 @@
   }
 
   function renderRoutinesTab() {
+    const switcherHtml = `
+      <div class="timers-segmented" role="tablist" aria-label="Timer views">
+        <button type="button" class="timers-seg-btn ${routinesSubTab === "pomodoro" ? "active" : ""}" data-action="set-routines-subtab" data-subtab="pomodoro">
+          🍅 Pomodoro
+        </button>
+        <button type="button" class="timers-seg-btn ${routinesSubTab === "routines" ? "active" : ""}" data-action="set-routines-subtab" data-subtab="routines">
+          ⏱ Routines
+        </button>
+      </div>
+    `;
+
+    if (routinesSubTab === "pomodoro" && window.ColdStartPomodoro) {
+      return `${switcherHtml}${window.ColdStartPomodoro.renderView()}`;
+    }
+
     const today = dateKey();
     const routines = activeRoutines();
     const listHtml = routines.length === 0
@@ -896,6 +933,7 @@
         }).join("");
 
     return `
+      ${switcherHtml}
       <div class="section-head">
         <div>
           <h3 class="section-title">Your Routines</h3>
@@ -2019,7 +2057,16 @@
       });
     });
 
-    // Routines
+    // Routines & Pomodoro
+    main.querySelectorAll("[data-action='set-routines-subtab']").forEach(el => {
+      el.addEventListener("click", () => {
+        routinesSubTab = el.dataset.subtab === "routines" ? "routines" : "pomodoro";
+        render();
+      });
+    });
+    if (currentTab === "routines" && routinesSubTab === "pomodoro" && window.ColdStartPomodoro) {
+      window.ColdStartPomodoro.bindEvents(main);
+    }
     main.querySelectorAll("[data-action='add-routine']").forEach(el => {
       el.addEventListener("click", () => openRoutineModal(null));
     });
@@ -2115,6 +2162,26 @@
       }
     });
     updateSyncStatusUI(window.ColdStartCloud.getStatus());
+  }
+
+  if (window.ColdStartPomodoro && typeof window.ColdStartPomodoro.configure === "function") {
+    window.ColdStartPomodoro.configure({
+      getSettings: () => state.settings.pomodoro,
+      isSoundEnabled: () => state.settings.soundEnabled,
+      savePomodoroSettings: next => {
+        state.settings.pomodoro = next;
+        saveState(state.settings);
+      },
+      showToast,
+      onViewUpdate: () => {
+        if (currentTab === "routines" && routinesSubTab === "pomodoro") render();
+      },
+      onOpenPomodoro: () => {
+        currentTab = "routines";
+        routinesSubTab = "pomodoro";
+        render();
+      }
+    });
   }
 
   registerServiceWorker();

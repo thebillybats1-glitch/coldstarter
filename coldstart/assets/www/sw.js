@@ -1,9 +1,10 @@
-const CACHE_NAME = "coldstart-v4";
+const CACHE_NAME = "coldstart-v5";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./sync.js",
+  "./pomodoro.js",
   "./app.js",
   "./manifest.json",
   "./icon-192.png",

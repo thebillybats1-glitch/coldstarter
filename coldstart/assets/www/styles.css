@@ -1272,3 +1272,269 @@ button:active {
 .sync-msg.hidden {
   display: none;
 }
+
+/* Topbar Active Pomodoro Pill */
+.pomo-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid var(--pomo-accent, var(--gold));
+  color: var(--pomo-accent, var(--gold-bright));
+}
+
+.pomo-live-pill.hidden {
+  display: none;
+}
+
+/* Timers Segmented Switcher (Pomodoro | Routines) */
+.timers-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 12px;
+}
+
+.timers-seg-btn {
+  height: 36px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.timers-seg-btn.active {
+  background: var(--gold-soft);
+  color: var(--gold-bright);
+  box-shadow: inset 0 0 0 1px rgba(245, 185, 66, 0.28);
+}
+
+/* Pomodoro Timer Card */
+.pomo-card {
+  text-align: center;
+  background: radial-gradient(circle at 50% 18%, var(--pomo-glow, rgba(245, 185, 66, 0.14)), transparent 62%), var(--bg-card);
+  border-color: rgba(245, 185, 66, 0.22);
+  padding: 16px 14px 18px;
+}
+
+.pomo-mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.pomo-mode-btn {
+  height: 32px;
+  border-radius: 10px;
+  background: var(--bg-card-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.pomo-mode-btn.active {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: var(--pomo-accent, var(--gold));
+  color: var(--pomo-accent, var(--gold-bright));
+}
+
+.pomo-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 13px;
+  margin-bottom: 12px;
+  background: rgba(245, 185, 66, 0.12);
+  border: 1px solid var(--pomo-accent, var(--gold));
+}
+
+.pomo-alert-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--pomo-accent, var(--gold-bright));
+}
+
+.pomo-alert-body {
+  font-size: 11.5px;
+  color: var(--text-sec);
+  margin-top: 2px;
+}
+
+.pomo-phase-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.pomo-phase-badge {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pomo-accent, var(--gold-bright));
+}
+
+.pomo-session-text {
+  font-size: 12px;
+  color: var(--text-sec);
+  font-weight: 600;
+}
+
+.pomo-ring-wrap {
+  position: relative;
+  width: 204px;
+  height: 204px;
+  margin: 6px auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pomo-ring-fill {
+  stroke: var(--pomo-accent, var(--gold));
+  filter: drop-shadow(0 0 8px var(--pomo-glow, rgba(245, 185, 66, 0.4)));
+  transition: stroke-dashoffset 0.22s linear, stroke 0.25s ease;
+}
+
+.pomo-time {
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.pomo-dots-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.pomo-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pomo-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #1c1914;
+  border: 1px solid #352e22;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.pomo-dot.current {
+  border-color: var(--pomo-accent, var(--gold));
+  box-shadow: 0 0 8px var(--pomo-glow, rgba(245, 185, 66, 0.35));
+}
+
+.pomo-dot.filled {
+  background: var(--pomo-accent, var(--gold));
+  border-color: var(--pomo-accent, var(--gold));
+  transform: scale(1.08);
+}
+
+.pomo-today-count {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.pomo-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pomo-primary-btn {
+  min-width: 126px;
+  height: 42px;
+  font-size: 14px;
+}
+
+/* Collapsible Pomodoro Settings Card */
+.pomo-settings-card {
+  padding: 12px 14px;
+}
+
+.pomo-settings-summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pomo-settings-summary::-webkit-details-marker {
+  display: none;
+}
+
+.pomo-settings-body {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pomo-duration-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.pomo-duration-grid .input {
+  height: 38px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.pomo-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-sec);
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.pomo-toggle-row input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--gold);
+}
+
+.pomo-settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
