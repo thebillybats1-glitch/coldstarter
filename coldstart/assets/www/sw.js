@@ -1,4 +1,4 @@
-const CACHE_NAME = "coldstart-v7";
+const CACHE_NAME = "coldstart-v8";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -39,6 +39,7 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
   if (url.pathname.includes("/auth/v1/") || url.pathname.includes("/rest/v1/")) return;
+  if (url.pathname.endsWith(".apk")) return;
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(

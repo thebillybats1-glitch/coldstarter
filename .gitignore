@@ -3,8 +3,9 @@ platform-tools/
 platform-tools-latest-windows.zip
 *.jar
 
-# Built APKs & signatures
+# Built APKs & signatures (keep only the published web/release APK)
 *.apk
+!coldstart/assets/www/ColdStart.apk
 *.idsig
 
 # Unrelated decompiled APK workspace

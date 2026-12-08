@@ -2126,8 +2126,9 @@
         <label style="margin:0">Routine timer chimes</label>
         <input id="sf-sound" type="checkbox" ${state.settings.soundEnabled ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--gold)" />
       </div>
-      <div class="field" style="margin:4px 0 10px">
-        <button type="button" class="btn-ghost btn-sm" id="sf-quickstart" style="width:100%">📖 Open Quick Start Guide</button>
+      <div class="field" style="display:flex;gap:8px;margin:4px 0 10px">
+        <button type="button" class="btn-ghost btn-sm" id="sf-quickstart" style="flex:1">📖 Quick Start Guide</button>
+        ${location.protocol.startsWith("http") ? `<a class="btn-ghost btn-sm" id="sf-download-apk" href="./ColdStart.apk" download="ColdStart.apk" style="flex:1;text-decoration:none">📱 Android APK</a>` : ""}
       </div>
       <div id="sf-cloud-sync-slot"></div>
       <div class="field" style="margin-top:12px">
