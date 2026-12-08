@@ -148,6 +148,8 @@
       name: typeof rawSettings.name === "string" && rawSettings.name.trim() ? rawSettings.name : "Friend",
       soundEnabled: rawSettings.soundEnabled !== undefined ? Boolean(rawSettings.soundEnabled) : true,
       pomodoro: normalizePomodoroSettings(rawSettings.pomodoro),
+      onboardingDone: rawSettings.onboardingDone !== undefined ? Boolean(rawSettings.onboardingDone) : true,
+      quickStartDismissed: Boolean(rawSettings.quickStartDismissed),
       updatedAt: toEpochMs(rawSettings.updatedAt, fallbackTs)
     };
 
@@ -395,6 +397,8 @@
         name: "Friend",
         soundEnabled: true,
         pomodoro: normalizePomodoroSettings(null),
+        onboardingDone: false,
+        quickStartDismissed: false,
         updatedAt: now
       },
       habits: [
@@ -760,6 +764,72 @@
     bindViewEvents();
   }
 
+  function renderQuickStartCard(doneHabitsToday, journalWritten) {
+    if (state.settings.quickStartDismissed) return "";
+    const pomoState = window.ColdStartPomodoro?.getState?.();
+    const steps = [
+      {
+        id: "name",
+        label: "Personalize your greeting name",
+        done: Boolean(state.settings.name && state.settings.name.trim() && state.settings.name.trim() !== "Friend"),
+        cta: "Set →",
+        action: "qs-open-guide"
+      },
+      {
+        id: "habit",
+        label: "Check in 1 daily habit",
+        done: doneHabitsToday > 0,
+        cta: "Check in",
+        action: "qs-focus-habits"
+      },
+      {
+        id: "pomodoro",
+        label: "Try Pomodoro or set a focus reminder",
+        done: activeReminders().length > 0 || (pomoState?.completedToday || 0) > 0,
+        cta: "Open →",
+        action: "qs-open-pomodoro"
+      },
+      {
+        id: "journal",
+        label: "Log a 10-second journal highlight",
+        done: journalWritten,
+        cta: "Write →",
+        action: "go-tab",
+        tab: "journal"
+      }
+    ];
+    const completed = steps.filter(s => s.done).length;
+    const pct = Math.round((completed / steps.length) * 100);
+
+    return `
+      <section class="card qs-card" id="quick-start-card" aria-label="Quick Start Checklist">
+        <div class="qs-head">
+          <div>
+            <h3 class="qs-title">🚀 Quick Start (${completed}/${steps.length})</h3>
+          </div>
+          <div class="qs-head-actions">
+            <button type="button" class="btn-ghost btn-sm" style="height:28px;font-size:11px;padding:0 9px" data-action="qs-open-guide">📖 Guide</button>
+            <button type="button" class="icon-btn" style="width:28px;height:28px;border-radius:8px;font-size:11px" data-action="qs-dismiss" aria-label="Dismiss Quick Start">✕</button>
+          </div>
+        </div>
+        <div class="qs-progress-track">
+          <div class="qs-progress-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="qs-list">
+          ${steps.map(s => `
+            <button type="button" class="qs-step-btn ${s.done ? "done" : ""}" data-action="${s.action}" ${s.tab ? `data-tab="${s.tab}"` : ""}>
+              <span class="qs-step-left">
+                <span class="qs-check">${s.done ? "✓" : ""}</span>
+                <span class="qs-step-label">${esc(s.label)}</span>
+              </span>
+              <span class="qs-step-arrow">${s.done ? "Done" : s.cta}</span>
+            </button>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }
+
   /* -------------------- TAB 1: HABITS & DAILY CHECK-INS -------------------- */
   function renderTodayTab() {
     const today = dateKey();
@@ -859,7 +929,9 @@
         <span style="color:var(--gold);font-weight:700;font-size:13px">${journalWritten ? "View →" : "Write →"}</span>
       </button>
 
-      <div class="section-head">
+      ${renderQuickStartCard(doneHabitsToday, journalWritten)}
+
+      <div class="section-head" id="today-habits-head">
         <div>
           <h3 class="section-title">Daily Habits</h3>
         </div>
@@ -1850,6 +1922,196 @@
     });
   }
 
+  let quickStartModalActive = false;
+
+  function markOnboardingDone() {
+    if (!state.settings.onboardingDone) {
+      state.settings.onboardingDone = true;
+      saveState(state.settings);
+    }
+  }
+
+  function openQuickStartGuide(startStep = 0) {
+    let step = Math.max(0, Math.min(3, Number(startStep) || 0));
+    let draftName = state.settings.name === "Friend" ? "" : (state.settings.name || "");
+    quickStartModalActive = true;
+
+    const slides = [
+      {
+        icon: "⚡",
+        tag: "Step 1 of 4 · Welcome",
+        heading: "Build momentum in 60 seconds a day",
+        copy: "ColdStart brings your daily habits, to-dos, timed routines, Pomodoro focus, and micro-journal into one fast, 100% offline-first workspace.",
+        body: () => `
+          <div class="field" style="text-align:left;margin-bottom:10px">
+            <label for="qs-name-input">What should we call you? (Optional)</label>
+            <input id="qs-name-input" class="input" type="text" maxlength="24" placeholder="e.g. Alex" value="${esc(draftName)}" />
+          </div>
+          <div class="qs-feature-list" style="margin-bottom:6px">
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">🔒</span>
+              <div>
+                <div class="qs-feature-title">Private &amp; Local by Default</div>
+                <div class="qs-feature-desc">Your data stays on your device with zero account required.</div>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      {
+        icon: "🔥",
+        tag: "Step 2 of 4 · Daily Momentum",
+        heading: "Track Habits, Routines & Journal",
+        copy: "Tap today's square on any habit to log a Yes/No check-in or measurable goal. Your Momentum Score blends daily action with 7-day consistency.",
+        body: () => `
+          <div class="qs-feature-list">
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">🎯</span>
+              <div>
+                <div class="qs-feature-title">Daily Habits (55% of Score)</div>
+                <div class="qs-feature-desc">Tap any day in the 7-day grid to check in or log minutes, cups, or pages.</div>
+              </div>
+            </div>
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">⏱️</span>
+              <div>
+                <div class="qs-feature-title">Timed Routines (25% of Score)</div>
+                <div class="qs-feature-desc">Run step-by-step morning or wind-down timers with offline chimes.</div>
+              </div>
+            </div>
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">✍️</span>
+              <div>
+                <div class="qs-feature-title">30-Second Micro-Journal (20% of Score)</div>
+                <div class="qs-feature-desc">Pick a mood and jot down one win or focus for tomorrow.</div>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      {
+        icon: "🍅",
+        tag: "Step 3 of 4 · Focus & Reminders",
+        heading: "Stay consistent with Pomodoro Reminders",
+        copy: "Open the Routines tab to switch between Pomodoro Focus and Timed Routines. Customize durations and schedule task-specific phone alerts.",
+        body: () => `
+          <div class="qs-feature-list">
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">🔄</span>
+              <div>
+                <div class="qs-feature-title">Customizable 4-Session Cycles</div>
+                <div class="qs-feature-desc">Defaults to 25m Focus / 5m Short Break / 15m Long Break after 4 sessions — adjust 1–120 min anytime.</div>
+              </div>
+            </div>
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">🔔</span>
+              <div>
+                <div class="qs-feature-title">Task-Specific Phone Alerts</div>
+                <div class="qs-feature-desc">Schedule "Read · 15m" at 8:00 PM — tap the notification or "Start Now" to jump straight into that session.</div>
+              </div>
+            </div>
+          </div>
+        `
+      },
+      {
+        icon: "☁️",
+        tag: "Step 4 of 4 · Sync & Backup",
+        heading: "Keep Android & Web in Sync",
+        copy: "ColdStart works completely offline on your phone and browser, and includes safe merge-based sync whenever you're ready.",
+        body: () => `
+          <div class="qs-feature-list">
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">🔁</span>
+              <div>
+                <div class="qs-feature-title">Optional Cloud Sync</div>
+                <div class="qs-feature-desc">Open Settings (⚙️) → Cloud Sync to sign in and automatically merge edits across devices without losing offline logs.</div>
+              </div>
+            </div>
+            <div class="qs-feature-item">
+              <span class="qs-feature-emoji">📦</span>
+              <div>
+                <div class="qs-feature-title">Local JSON Backup (Merge or Overwrite)</div>
+                <div class="qs-feature-desc">Export or import Schema v2 JSON snapshots anytime — completely offline.</div>
+              </div>
+            </div>
+          </div>
+        `
+      }
+    ];
+
+    function finishGuide(openTab = null) {
+      const cleaned = draftName.trim();
+      if (cleaned) {
+        state.settings.name = cleaned;
+      }
+      state.settings.onboardingDone = true;
+      quickStartModalActive = false;
+      saveState(state.settings);
+      closeModal();
+      if (openTab === "pomodoro") {
+        currentTab = "routines";
+        routinesSubTab = "pomodoro";
+      }
+      render();
+      showToast(cleaned ? `Welcome, ${cleaned}! ⚡` : "You're all set! ⚡");
+    }
+
+    function drawSlide() {
+      const s = slides[step];
+      const dots = slides.map((_, idx) => `<span class="qs-dot ${idx === step ? "active" : ""}"></span>`).join("");
+      openModal(`
+        <div class="modal-head" style="margin-bottom:6px">
+          <span class="qs-modal-step-tag">${esc(s.tag)}</span>
+          <button type="button" class="icon-btn" style="width:32px;height:32px;border-radius:10px" id="qs-skip-top" aria-label="Close Quick Start">✕</button>
+        </div>
+        <div class="qs-modal-hero">
+          <div class="qs-modal-icon" aria-hidden="true">${s.icon}</div>
+          <h3 class="qs-modal-heading">${esc(s.heading)}</h3>
+          <p class="qs-modal-copy">${esc(s.copy)}</p>
+          ${s.body()}
+        </div>
+        <div class="qs-dots" aria-hidden="true">${dots}</div>
+        <div class="modal-footer" style="margin-top:8px">
+          ${step === 0
+            ? `<button type="button" class="btn-ghost" style="margin-right:auto" id="qs-skip-btn">Skip</button>`
+            : `<button type="button" class="btn-ghost" style="margin-right:auto" id="qs-prev-btn">← Back</button>`}
+          ${step < slides.length - 1
+            ? `<button type="button" class="btn-gold" id="qs-next-btn">Next →</button>`
+            : `<button type="button" class="btn-gold" id="qs-done-btn">Start Using ColdStart ✓</button>`}
+        </div>
+      `);
+
+      const sheet = document.querySelector(".modal-sheet");
+      if (!sheet) return;
+      const nameInput = sheet.querySelector("#qs-name-input");
+      if (nameInput) {
+        nameInput.addEventListener("input", () => {
+          draftName = nameInput.value;
+        });
+      }
+
+      const closeSkip = () => {
+        quickStartModalActive = false;
+        markOnboardingDone();
+        closeModal();
+        render();
+      };
+      sheet.querySelector("#qs-skip-top")?.addEventListener("click", closeSkip);
+      sheet.querySelector("#qs-skip-btn")?.addEventListener("click", closeSkip);
+      sheet.querySelector("#qs-prev-btn")?.addEventListener("click", () => {
+        step = Math.max(0, step - 1);
+        drawSlide();
+      });
+      sheet.querySelector("#qs-next-btn")?.addEventListener("click", () => {
+        step = Math.min(slides.length - 1, step + 1);
+        drawSlide();
+      });
+      sheet.querySelector("#qs-done-btn")?.addEventListener("click", () => finishGuide());
+    }
+
+    drawSlide();
+  }
+
   function openSettingsModal() {
     openModal(`
       <div class="modal-head">
@@ -1863,6 +2125,9 @@
       <div class="field" style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">
         <label style="margin:0">Routine timer chimes</label>
         <input id="sf-sound" type="checkbox" ${state.settings.soundEnabled ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--gold)" />
+      </div>
+      <div class="field" style="margin:4px 0 10px">
+        <button type="button" class="btn-ghost btn-sm" id="sf-quickstart" style="width:100%">📖 Open Quick Start Guide</button>
       </div>
       <div id="sf-cloud-sync-slot"></div>
       <div class="field" style="margin-top:12px">
@@ -1891,6 +2156,7 @@
     const backupArea = sheet.querySelector("#sf-backup");
     const fileInput = sheet.querySelector("#sf-file");
     renderCloudSyncSection(sheet.querySelector("#sf-cloud-sync-slot"));
+    sheet.querySelector("#sf-quickstart")?.addEventListener("click", () => openQuickStartGuide(0));
 
     function parseBackupInput() {
       const text = backupArea.value.trim();
@@ -2004,6 +2270,31 @@
       el.addEventListener("click", () => {
         currentTab = el.dataset.tab;
         render();
+      });
+    });
+
+    // Quick Start Checklist actions
+    main.querySelectorAll("[data-action='qs-open-guide']").forEach(el => {
+      el.addEventListener("click", () => openQuickStartGuide(0));
+    });
+    main.querySelectorAll("[data-action='qs-open-pomodoro']").forEach(el => {
+      el.addEventListener("click", () => {
+        currentTab = "routines";
+        routinesSubTab = "pomodoro";
+        render();
+      });
+    });
+    main.querySelectorAll("[data-action='qs-focus-habits']").forEach(el => {
+      el.addEventListener("click", () => {
+        document.getElementById("today-habits-head")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    main.querySelectorAll("[data-action='qs-dismiss']").forEach(el => {
+      el.addEventListener("click", () => {
+        state.settings.quickStartDismissed = true;
+        saveState(state.settings);
+        render();
+        showToast("Quick Start hidden — reopen anytime in Settings");
       });
     });
 
@@ -2198,6 +2489,7 @@
     migrateState,
     mergeStates
   };
+  window.openQuickStartGuide = openQuickStartGuide;
 
   /* -------------------- Global Listeners & Boot -------------------- */
   document.querySelectorAll(".nav-item").forEach(btn => {
@@ -2211,6 +2503,10 @@
 
   document.getElementById("modal-root").addEventListener("click", e => {
     if (e.target.id === "modal-root" || e.target.closest("[data-action='close-modal']")) {
+      if (quickStartModalActive) {
+        quickStartModalActive = false;
+        markOnboardingDone();
+      }
       closeModal();
     }
   });
@@ -2297,4 +2593,7 @@
 
   registerServiceWorker();
   render();
+  if (!state.settings.onboardingDone && currentTab === "today") {
+    openQuickStartGuide(0);
+  }
 })();
