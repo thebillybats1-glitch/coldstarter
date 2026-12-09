@@ -2229,13 +2229,6 @@ button:active {
   line-height: 1.4;
 }
 
-.auth-advanced {
-  width: 100%;
-  max-width: 400px;
-  margin-top: 14px;
-  margin-bottom: 0;
-}
-
 /* Home / Landing View */
 .landing-view {
   position: fixed;

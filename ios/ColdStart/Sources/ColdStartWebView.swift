@@ -108,7 +108,7 @@ struct ColdStartWebView: UIViewRepresentable {
             },
             showNotification: function(title, body, task, durationMin) {
               post("showNotification", {
-                title: String(title || "ColdStart"),
+                title: String(title || "ColdStarter"),
                 body: String(body || ""),
                 task: String(task || ""),
                 durationMin: Number(durationMin) || 0
@@ -182,7 +182,7 @@ struct ColdStartWebView: UIViewRepresentable {
             case "cancelSessionEnd":
                 NotificationManager.shared.cancelSessionEnd()
             case "showNotification":
-                let title = body["title"] as? String ?? "ColdStart"
+                let title = body["title"] as? String ?? "ColdStarter"
                 let bodyText = body["body"] as? String ?? ""
                 let task = body["task"] as? String ?? ""
                 let durationMin = body["durationMin"] as? Int ?? 0

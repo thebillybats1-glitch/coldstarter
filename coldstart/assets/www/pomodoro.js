@@ -569,8 +569,8 @@
     if (typeof document !== "undefined") {
       const titleTag = runtime.phase === "focus" && runtime.activeTask ? runtime.activeTask : meta.shortLabel;
       document.title = runtime.running
-        ? `${formatMMSS(rem)} · ${titleTag} — ColdStart`
-        : "ColdStart";
+        ? `${formatMMSS(rem)} · ${titleTag} — ColdStarter`
+        : "ColdStarter";
 
       const pill = document.getElementById("pomo-live-pill");
       if (pill) {

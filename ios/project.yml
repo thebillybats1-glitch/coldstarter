@@ -26,10 +26,11 @@ targets:
         buildPhase: resources
         excludes:
           - ColdStart.apk
+          - ColdStarter.apk
     info:
       path: ColdStart/Info.plist
       properties:
-        CFBundleDisplayName: ColdStart
+        CFBundleDisplayName: ColdStarter
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UIUserInterfaceStyle: Dark

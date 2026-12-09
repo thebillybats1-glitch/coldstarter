@@ -1,6 +1,6 @@
 {
-  "name": "ColdStart",
-  "short_name": "ColdStart",
+  "name": "ColdStarter",
+  "short_name": "ColdStarter",
   "description": "Offline-first habits, to-dos, timed routines, daily micro-journal, and momentum tracker.",
   "start_url": "./index.html",
   "scope": "./",

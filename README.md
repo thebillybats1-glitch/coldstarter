@@ -1,14 +1,14 @@
 <div align="center">
-  <img src="./coldstart/assets/www/icon-192.png" alt="ColdStart Logo" width="88" height="88" />
-  <h1>ColdStart</h1>
+  <img src="./coldstart/assets/www/icon-192.png" alt="ColdStarter Logo" width="88" height="88" />
+  <h1>ColdStarter</h1>
   <p><strong>100% offline-first habits, to-dos, timed routines, customizable Pomodoro focus with phone reminders, daily micro-journal, and optional Supabase cloud sync.</strong></p>
 
   <p>
-    <a href="https://coldstart0.vercel.app/"><strong>🌐 Open Web App (PWA)</strong></a>
+    <a href="https://coldstarter.vercel.app/"><strong>🌐 Open Web App (PWA)</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="https://coldstart0.vercel.app/ColdStart.apk"><strong>📱 Download Android APK</strong></a>
+    <a href="https://coldstarter.vercel.app/ColdStarter.apk"><strong>📱 Download Android APK</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="./coldstart/assets/www/ColdStart.apk"><strong>📦 APK in Repo</strong></a>
+    <a href="./coldstart/assets/www/ColdStarter.apk"><strong>📦 APK in Repo</strong></a>
   </p>
 </div>
 
@@ -18,10 +18,10 @@
 
 | Platform | Link | Notes |
 | --- | --- | --- |
-| **Web & iOS PWA** | https://coldstart0.vercel.app/ | Installable on iPhone/iPad (**Safari → Share → Add to Home Screen**), full safe-area AMOLED support & offline Service Worker (`coldstart-v9`) |
-| **Android APK (Signed)** | [Download ColdStart.apk](https://coldstart0.vercel.app/ColdStart.apk) | Native Android WebView shell (`minSdk 27` / `targetSdk 34`) with native `AlarmManager` notifications & deep-linking |
+| **Web & iOS PWA** | https://coldstarter.vercel.app/ | Installable on iPhone/iPad (**Safari → Share → Add to Home Screen**), full safe-area AMOLED support & offline Service Worker (`coldstart-v13`) |
+| **Android APK (Signed)** | [Download ColdStarter.apk](https://coldstarter.vercel.app/ColdStarter.apk) | Native Android WebView shell (`minSdk 27` / `targetSdk 34`) with native `AlarmManager` notifications & deep-linking |
 | **Native iOS App (Swift)** | [ios/](./ios/) · [GitHub Actions IPA](../../actions/workflows/ios-build.yml) | Native SwiftUI + `WKWebView` + `UNUserNotificationCenter` wrapper with automatic macOS `.ipa` CI build |
-| **Direct GitHub APK** | [coldstart/assets/www/ColdStart.apk](./coldstart/assets/www/ColdStart.apk) | Latest signed Android release build (`v2`/`v3` zipaligned) |
+| **Direct GitHub APK** | [coldstart/assets/www/ColdStarter.apk](./coldstart/assets/www/ColdStarter.apk) | Latest signed Android release build (`v2`/`v3` zipaligned) |
 
 ---
 
@@ -76,7 +76,7 @@
         ├── sw.js                     # Offline-first Service Worker + notificationclick deep-links
         ├── manifest.json             # Standalone PWA manifest
         ├── icon-192.png / icon-512.png
-        └── ColdStart.apk             # Published signed Android APK
+        └── ColdStarter.apk           # Published signed Android APK
 ```
 
 ---
@@ -92,19 +92,19 @@ Open `http://localhost:8080/index.html`.
 ### Rebuild & Sign Android APK
 ```powershell
 # Move published APK out before rebuilding so apktool does not nest it inside assets/www/
-Remove-Item -ErrorAction SilentlyContinue coldstart\assets\www\ColdStart.apk
+Remove-Item -ErrorAction SilentlyContinue coldstart\assets\www\ColdStarter.apk
 
-java -jar apktool_3.0.3.jar b coldstart -o ColdStart-unsigned.apk
-java -jar uber-apk-signer.jar --apks ColdStart-unsigned.apk --out .
-Move-Item -Force ColdStart-unsigned-aligned-debugSigned.apk ColdStart-aligned-debugSigned.apk
-Copy-Item -Force ColdStart-aligned-debugSigned.apk coldstart\assets\www\ColdStart.apk
+java -jar apktool_3.0.3.jar b coldstart -o ColdStarter-unsigned.apk
+java -jar uber-apk-signer.jar -a ColdStarter-unsigned.apk --overwrite
+Move-Item -Force ColdStarter-unsigned.apk ColdStarter-aligned-debugSigned.apk
+Copy-Item -Force ColdStarter-aligned-debugSigned.apk coldstart\assets\www\ColdStarter.apk
 
 # Install onto a connected Android device via USB Debugging
-.\platform-tools\adb.exe install -r ColdStart-aligned-debugSigned.apk
+.\platform-tools\adb.exe install -r ColdStarter-aligned-debugSigned.apk
 ```
 
 ### Build Native iOS App (macOS / GitHub Actions)
-- **Option 1 — Instant iPhone Install (No Mac Required):** Open https://coldstart0.vercel.app/ in **Safari** on your iPhone → tap **Share (`⎋`)** → **Add to Home Screen**.
+- **Option 1 — Instant iPhone Install (No Mac Required):** Open https://coldstarter.vercel.app/ in **Safari** on your iPhone → tap **Share (`⎋`)** → **Add to Home Screen**.
 - **Option 2 — GitHub Actions Unsigned `.ipa`:** Open the **Actions** tab on GitHub → **Build iOS App (.ipa)** → download `ColdStart-iOS-unsigned.ipa` (sideload with AltStore / SideStore / Sideloadly).
 - **Option 3 — Local Xcode on macOS:**
   ```bash

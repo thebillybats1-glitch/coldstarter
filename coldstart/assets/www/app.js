@@ -522,7 +522,7 @@
       routines: [
         {
           id: "rtn_1",
-          name: "Morning ColdStart",
+          name: "Morning ColdStarter",
           emoji: "☀️",
           color: "#f5b942",
           steps: [
@@ -792,13 +792,13 @@
   /* -------------------- Render Header & Navigation -------------------- */
   function updateHeader() {
     const titles = {
-      today: "ColdStart",
+      today: "ColdStarter",
       todos: "To-Dos",
       routines: routinesSubTab === "pomodoro" ? "Pomodoro Focus" : "Timed Routines",
       journal: "Daily Journal",
       score: "Momentum"
     };
-    document.getElementById("topbar-title").textContent = titles[currentTab] || "ColdStart";
+    document.getElementById("topbar-title").textContent = titles[currentTab] || "ColdStarter";
     document.getElementById("topbar-date").textContent = new Date().toLocaleDateString(undefined, {
       weekday: "long",
       month: "short",
@@ -1874,8 +1874,6 @@
     let draftEmail = "";
 
     function drawAuthScreen() {
-      const cfg = cloud.getConfig();
-      const hasCreds = Boolean(cfg.url && cfg.anonKey);
       const isSignup = mode === "signup";
       const isForgot = mode === "forgot";
       const isRecovery = mode === "recovery";
@@ -1889,14 +1887,14 @@
           ? "Reset your password"
           : isRecovery
             ? "Set a new password"
-            : "Sign in to ColdStart";
+            : "Sign in to ColdStarter";
 
       const subtitle = isSignup
         ? "Instant zero-email sign up — sync starts immediately."
         : isForgot
           ? "Enter your email to receive a password reset link."
           : isRecovery
-            ? "Choose a new password for your ColdStart account."
+            ? "Choose a new password for your ColdStarter account."
             : "Sync your habits, timers, and journal across devices.";
 
       const submitLabel = isSignup
@@ -1913,7 +1911,7 @@
         </div>
         <div class="auth-center">
           <div class="auth-card">
-            <img src="./icon-192.png" alt="ColdStart" class="auth-logo" />
+            <img src="./icon-192.png" alt="ColdStarter" class="auth-logo" />
             <h2 class="auth-title">${title}</h2>
             <p class="auth-subtitle">${subtitle}</p>
 
@@ -1975,24 +1973,6 @@
               <div class="auth-footnote">Offline-first: your local data merges safely when you sign in.</div>
             </div>
           </div>
-
-          <details class="sync-details auth-advanced" ${hasCreds ? "" : "open"}>
-            <summary>
-              <span>Supabase Project Settings</span>
-              <span style="font-size:11px;color:var(--text-muted)">${hasCreds ? "Configured ▾" : "Setup ▾"}</span>
-            </summary>
-            <div class="sync-details-body">
-              <div>
-                <label for="auth-cfg-url" style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Supabase Project URL</label>
-                <input id="auth-cfg-url" class="input" type="url" style="height:36px;font-size:12px" placeholder="https://your-project.supabase.co" value="${esc(cfg.url)}" />
-              </div>
-              <div>
-                <label for="auth-cfg-key" style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Anon Key</label>
-                <input id="auth-cfg-key" class="input" type="text" style="height:36px;font-size:12px;font-family:monospace" placeholder="eyJhbGciOiJIUzI1NiIs..." value="${esc(cfg.anonKey)}" />
-              </div>
-              <button type="button" class="btn-ghost btn-sm" id="auth-save-cfg">Save Supabase Config</button>
-            </div>
-          </details>
         </div>
       `;
 
@@ -2002,20 +1982,11 @@
       const passToggle = root.querySelector("#auth-pass-toggle");
       const submitBtn = root.querySelector("#auth-submit");
       const submitLabelEl = root.querySelector("#auth-submit-label");
-      const urlInp = root.querySelector("#auth-cfg-url");
-      const keyInp = root.querySelector("#auth-cfg-key");
 
       function showMsg(text, kind = "info") {
         if (!msgEl) return;
         msgEl.textContent = text;
         msgEl.className = `sync-msg ${kind === "error" ? "sync-msg--error" : kind === "ok" ? "sync-msg--ok" : ""}`;
-      }
-
-      function persistConfigInputs() {
-        cloud.setConfig({
-          url: urlInp.value.trim(),
-          anonKey: keyInp.value.trim()
-        });
       }
 
       function switchMode(nextMode) {
@@ -2049,17 +2020,6 @@
       const goSignin = root.querySelector("#auth-go-signin");
       if (goSignin) goSignin.addEventListener("click", () => switchMode("signin"));
 
-      root.querySelector("#auth-save-cfg").addEventListener("click", () => {
-        persistConfigInputs();
-        const updated = cloud.getConfig();
-        if (updated.url && updated.anonKey) {
-          showMsg("Supabase credentials saved locally.", "ok");
-          showToast("Supabase config saved");
-        } else {
-          showMsg("Enter both Supabase Project URL and Anon Key.", "error");
-        }
-      });
-
       const googleSection = root.querySelector("#auth-google-section");
       const googleBtn = root.querySelector("#auth-google-btn");
       if (googleSection && googleBtn && location.protocol.startsWith("http")) {
@@ -2072,7 +2032,6 @@
           .catch(() => {});
 
         googleBtn.addEventListener("click", () => {
-          persistConfigInputs();
           try {
             cloud.signInWithGoogle();
           } catch (err) {
@@ -2083,7 +2042,6 @@
 
       root.querySelector("#auth-form").addEventListener("submit", async e => {
         e.preventDefault();
-        persistConfigInputs();
         const email = emailInp ? emailInp.value.trim() : "";
         const password = passInp ? passInp.value : "";
 
@@ -2152,7 +2110,6 @@
     if (!cloud || !container) return;
 
     const info = cloud.getStatus();
-    const cfg = cloud.getConfig();
     const badge = syncBadgeMeta(info);
 
     if (info.signedIn && info.user) {
@@ -2196,11 +2153,10 @@
       return;
     }
 
-    const hasCreds = Boolean(cfg.url && cfg.anonKey);
     container.innerHTML = `
       <section class="sync-card" aria-label="Cloud Sync">
         <div class="sync-card-head">
-          <h4 class="sync-card-title">Cloud Sync (Supabase)</h4>
+          <h4 class="sync-card-title">Cloud Sync</h4>
           <span id="cs-live-badge" class="sync-badge ${badge.cls}">${esc(badge.label)}</span>
         </div>
 
@@ -2208,68 +2164,19 @@
           Sign in or create a free account to sync your habits, Pomodoro timers, and journal across Web, Android, and iOS.
         </p>
 
-        <div class="sync-row" style="margin-bottom:10px">
+        <div class="sync-row">
           <button type="button" class="btn-gold btn-sm" id="cs-open-signin" style="flex:1;height:38px">Sign in</button>
           <button type="button" class="btn-ghost btn-sm" id="cs-open-signup" style="flex:1;height:38px">Create Account</button>
         </div>
-
-        <details class="sync-details" ${hasCreds ? "" : "open"}>
-          <summary>
-            <span>Supabase Project Settings</span>
-            <span style="font-size:11px;color:var(--text-muted)">${hasCreds ? "Configured ▾" : "Setup ▾"}</span>
-          </summary>
-          <div class="sync-details-body">
-            <div>
-              <label for="cs-url" style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Supabase Project URL</label>
-              <input id="cs-url" class="input" type="url" style="height:36px;font-size:12px" placeholder="https://your-project.supabase.co" value="${esc(cfg.url)}" />
-            </div>
-            <div>
-              <label for="cs-anon-key" style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Anon Key</label>
-              <input id="cs-anon-key" class="input" type="text" style="height:36px;font-size:12px;font-family:monospace" placeholder="eyJhbGciOiJIUzI1NiIs..." value="${esc(cfg.anonKey)}" />
-            </div>
-            <button type="button" class="btn-ghost btn-sm" id="cs-save-cfg">Save Supabase Config</button>
-          </div>
-        </details>
-
-        <div id="cs-auth-msg" class="sync-msg hidden"></div>
       </section>
     `;
 
-    const urlInp = container.querySelector("#cs-url");
-    const keyInp = container.querySelector("#cs-anon-key");
-    const msgEl = container.querySelector("#cs-auth-msg");
-
-    function showAuthMsg(text, kind = "info") {
-      msgEl.textContent = text;
-      msgEl.className = `sync-msg ${kind === "error" ? "sync-msg--error" : kind === "ok" ? "sync-msg--ok" : ""}`;
-    }
-
-    function persistDraftConfig() {
-      cloud.setConfig({
-        url: urlInp.value.trim(),
-        anonKey: keyInp.value.trim()
-      });
-    }
-
-    container.querySelector("#cs-save-cfg").addEventListener("click", () => {
-      persistDraftConfig();
-      const updated = cloud.getConfig();
-      if (updated.url && updated.anonKey) {
-        showAuthMsg("Supabase credentials saved locally.", "ok");
-        showToast("Supabase config saved");
-      } else {
-        showAuthMsg("Enter both Supabase Project URL and Anon Key.", "error");
-      }
-    });
-
     container.querySelector("#cs-open-signin").addEventListener("click", () => {
-      persistDraftConfig();
       closeModal();
       openAuthScreen("signin");
     });
 
     container.querySelector("#cs-open-signup").addEventListener("click", () => {
-      persistDraftConfig();
       closeModal();
       openAuthScreen("signup");
     });
@@ -2294,7 +2201,7 @@
         icon: "⚡",
         tag: "Step 1 of 4 · Welcome",
         heading: "Build momentum in 60 seconds a day",
-        copy: "ColdStart brings your daily habits, to-dos, timed routines, Pomodoro focus, and micro-journal into one fast, 100% offline-first workspace.",
+        copy: "ColdStarter brings your daily habits, to-dos, timed routines, Pomodoro focus, and micro-journal into one fast, 100% offline-first workspace.",
         body: () => `
           <div class="field" style="text-align:left;margin-bottom:10px">
             <label for="qs-name-input">What should we call you? (Optional)</label>
@@ -2370,7 +2277,7 @@
         icon: "☁️",
         tag: "Step 4 of 4 · Sync & Backup",
         heading: "Keep Android & Web in Sync",
-        copy: "ColdStart works completely offline on your phone and browser, and includes safe merge-based sync whenever you're ready.",
+        copy: "ColdStarter works completely offline on your phone and browser, and includes safe merge-based sync whenever you're ready.",
         body: () => `
           <div class="qs-feature-list">
             <div class="qs-feature-item">
@@ -2430,7 +2337,7 @@
             : `<button type="button" class="btn-ghost" style="margin-right:auto" id="qs-prev-btn">← Back</button>`}
           ${step < slides.length - 1
             ? `<button type="button" class="btn-gold" id="qs-next-btn">Next →</button>`
-            : `<button type="button" class="btn-gold" id="qs-done-btn">Start Using ColdStart ✓</button>`}
+            : `<button type="button" class="btn-gold" id="qs-done-btn">Start Using ColdStarter ✓</button>`}
         </div>
       `);
 
@@ -2468,11 +2375,11 @@
   function openIosInstallModal() {
     openModal(`
       <div class="modal-head">
-        <h3 class="modal-title">📲 Install ColdStart on iPhone</h3>
+        <h3 class="modal-title">📲 Install ColdStarter on iPhone</h3>
         <button type="button" class="icon-btn" data-action="close-modal">✕</button>
       </div>
       <p class="section-meta" style="margin:0 0 12px;line-height:1.45">
-        Install ColdStart as a full-screen, offline-ready iOS app directly from Safari — no App Store required:
+        Install ColdStarter as a full-screen, offline-ready iOS app directly from Safari — no App Store required:
       </p>
       <div class="qs-feature-list">
         <div class="qs-feature-item">
@@ -2522,7 +2429,7 @@
         ${!window.ColdStartBridge && location.protocol.startsWith("http")
           ? (isIosDevice() && !isStandalonePwa()
               ? `<button type="button" class="btn-ghost btn-sm" id="sf-ios-install" style="flex:1">📲 Install on iPhone</button>`
-              : `<a class="btn-ghost btn-sm" id="sf-download-apk" href="./ColdStart.apk" download="ColdStart.apk" style="flex:1;text-decoration:none">📱 Android APK</a>`)
+              : `<a class="btn-ghost btn-sm" id="sf-download-apk" href="./ColdStarter.apk" download="ColdStarter.apk" style="flex:1;text-decoration:none">📱 Android APK</a>`)
           : ""}
       </div>
       <div id="sf-cloud-sync-slot"></div>
@@ -2582,7 +2489,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `coldstart-backup-${dateKey()}.json`;
+        a.download = `coldstarter-backup-${dateKey()}.json`;
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -3034,7 +2941,7 @@
   const topbarBrand = document.getElementById("topbar-brand");
   if (topbarBrand && !isNativeOrStandalone()) {
     topbarBrand.style.cursor = "pointer";
-    topbarBrand.title = "ColdStart Home";
+    topbarBrand.title = "ColdStarter Home";
     topbarBrand.addEventListener("click", showLandingView);
   }
 

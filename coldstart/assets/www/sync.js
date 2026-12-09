@@ -2,12 +2,10 @@
   "use strict";
 
   /* -------------------- Supabase Configuration -------------------- */
-  // Set your Supabase project credentials here, or configure them at runtime
-  // in Settings -> Cloud Sync (stored in localStorage["coldstart_supabase_cfg"]).
+  // Locked built-in Supabase project credentials for ColdStarter.
   const SUPABASE_URL = "https://mtxfljrfkrvemasdxoqk.supabase.co";
   const SUPABASE_ANON_KEY = "sb_publishable_hxA-rmSXVAAjTRo0cxnT4w_Cr62pJi5";
 
-  const CFG_STORAGE_KEY = "coldstart_supabase_cfg";
   const AUTH_STORAGE_KEY = "coldstart_auth";
   const META_STORAGE_KEY = "coldstart_sync_meta";
   const SYNC_TABLE = "coldstart_sync";
@@ -67,21 +65,20 @@
     return String(url || "").trim().replace(/\/+$/, "");
   }
 
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem("coldstart_supabase_cfg");
+    }
+  } catch (_) {}
+
   function getConfig() {
-    const stored = readJsonStorage(CFG_STORAGE_KEY) || {};
-    const url = normalizeUrl(stored.url || SUPABASE_URL);
-    const anonKey = String(stored.anonKey || SUPABASE_ANON_KEY || "").trim();
-    return { url, anonKey };
+    return {
+      url: normalizeUrl(SUPABASE_URL),
+      anonKey: String(SUPABASE_ANON_KEY || "").trim()
+    };
   }
 
-  function setConfig(next) {
-    const url = normalizeUrl(next?.url);
-    const anonKey = String(next?.anonKey || "").trim();
-    if (!url && !anonKey) {
-      writeJsonStorage(CFG_STORAGE_KEY, null);
-    } else {
-      writeJsonStorage(CFG_STORAGE_KEY, { url, anonKey });
-    }
+  function setConfig() {
     cachedProviders = { url: "", data: null };
     emitStatus();
     return getConfig();
