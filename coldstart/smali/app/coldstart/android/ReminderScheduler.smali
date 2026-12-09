@@ -43,30 +43,57 @@
     return-void
 .end method
 
-.method private static scheduleAlarm(Landroid/app/AlarmManager;JLandroid/app/PendingIntent;)V
-    .locals 3
+.method private static scheduleAlarm(Landroid/content/Context;Landroid/app/AlarmManager;JLandroid/app/PendingIntent;)V
+    .locals 5
 
-    :try_start
+    :try_start_outer
     sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
     const/16 v1, 0x1f
     if-lt v0, v1, :cond_exact
 
-    invoke-virtual {p0}, Landroid/app/AlarmManager;->canScheduleExactAlarms()Z
+    invoke-virtual {p1}, Landroid/app/AlarmManager;->canScheduleExactAlarms()Z
     move-result v0
     if-eqz v0, :cond_inexact
 
     :cond_exact
-    const/4 v0, 0x0
-    invoke-virtual {p0, v0, p1, p2, p3}, Landroid/app/AlarmManager;->setExactAndAllowWhileIdle(IJLandroid/app/PendingIntent;)V
-    return-void
+    :try_start_clock
+    new-instance v0, Landroid/content/Intent;
+    const-class v1, Lapp/coldstart/android/MainActivity;
+    invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+    const/high16 v1, 0x34000000
+    invoke-virtual {v0, v1}, Landroid/content/Intent;->setFlags(I)Landroid/content/Intent;
+    const-string v1, "pomo_open"
+    const/4 v2, 0x1
+    invoke-virtual {v0, v1, v2}, Landroid/content/Intent;->putExtra(Ljava/lang/String;Z)Landroid/content/Intent;
 
+    const v1, 0x182bc
+    const/high16 v2, 0xc000000
+    invoke-static {p0, v1, v0, v2}, Landroid/app/PendingIntent;->getActivity(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;
+    move-result-object v0
+
+    new-instance v1, Landroid/app/AlarmManager$AlarmClockInfo;
+    invoke-direct {v1, p2, p3, v0}, Landroid/app/AlarmManager$AlarmClockInfo;-><init>(JLandroid/app/PendingIntent;)V
+    invoke-virtual {p1, v1, p4}, Landroid/app/AlarmManager;->setAlarmClock(Landroid/app/AlarmManager$AlarmClockInfo;Landroid/app/PendingIntent;)V
+    return-void
+    :try_end_clock
+    .catch Ljava/lang/Throwable; {:try_start_clock .. :try_end_clock} :catch_clock
+
+    :catch_clock
+    :try_start_exact
+    const/4 v0, 0x0
+    invoke-virtual {p1, v0, p2, p3, p4}, Landroid/app/AlarmManager;->setExactAndAllowWhileIdle(IJLandroid/app/PendingIntent;)V
+    return-void
+    :try_end_exact
+    .catch Ljava/lang/Throwable; {:try_start_exact .. :try_end_exact} :catch_exact
+
+    :catch_exact
     :cond_inexact
     const/4 v0, 0x0
-    invoke-virtual {p0, v0, p1, p2, p3}, Landroid/app/AlarmManager;->setAndAllowWhileIdle(IJLandroid/app/PendingIntent;)V
-    :try_end
-    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch_all
+    invoke-virtual {p1, v0, p2, p3, p4}, Landroid/app/AlarmManager;->setAndAllowWhileIdle(IJLandroid/app/PendingIntent;)V
+    :try_end_outer
+    .catch Ljava/lang/Throwable; {:try_start_outer .. :try_end_outer} :catch_outer
 
-    :catch_all
+    :catch_outer
     return-void
 .end method
 
@@ -249,7 +276,7 @@
     invoke-static {p0, v10, v9, v11}, Landroid/app/PendingIntent;->getBroadcast(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;
     move-result-object v9
 
-    invoke-static {v0, v12, v13, v9}, Lapp/coldstart/android/ReminderScheduler;->scheduleAlarm(Landroid/app/AlarmManager;JLandroid/app/PendingIntent;)V
+    invoke-static {p0, v0, v12, v13, v9}, Lapp/coldstart/android/ReminderScheduler;->scheduleAlarm(Landroid/content/Context;Landroid/app/AlarmManager;JLandroid/app/PendingIntent;)V
     add-int/lit8 v4, v4, 0x1
 
     :sched_next
@@ -303,7 +330,7 @@
     invoke-static {p0, v2, v1, v3}, Landroid/app/PendingIntent;->getBroadcast(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;
     move-result-object v1
 
-    invoke-static {v0, p2, p3, v1}, Lapp/coldstart/android/ReminderScheduler;->scheduleAlarm(Landroid/app/AlarmManager;JLandroid/app/PendingIntent;)V
+    invoke-static {p0, v0, p2, p3, v1}, Lapp/coldstart/android/ReminderScheduler;->scheduleAlarm(Landroid/content/Context;Landroid/app/AlarmManager;JLandroid/app/PendingIntent;)V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch_all
 

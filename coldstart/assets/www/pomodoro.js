@@ -218,6 +218,29 @@
     return Boolean(window.ColdStartBridge && typeof window.ColdStartBridge.syncReminders === "function");
   }
 
+  function getAndroidReliabilityStatus() {
+    if (!isNativeAndroid() || window.ColdStartBridge.platform === "ios") {
+      return { show: false, exactAlarms: true, ignoringBattery: true };
+    }
+    let exactAlarms = true;
+    let ignoringBattery = true;
+    try {
+      if (typeof window.ColdStartBridge.canScheduleExactAlarms === "function") {
+        exactAlarms = Boolean(window.ColdStartBridge.canScheduleExactAlarms());
+      }
+    } catch (_) {}
+    try {
+      if (typeof window.ColdStartBridge.isIgnoringBatteryOptimizations === "function") {
+        ignoringBattery = Boolean(window.ColdStartBridge.isIgnoringBatteryOptimizations());
+      }
+    } catch (_) {}
+    return {
+      show: !exactAlarms || !ignoringBattery,
+      exactAlarms,
+      ignoringBattery
+    };
+  }
+
   function getNotificationPermissionState() {
     if (isNativeAndroid()) {
       try {
@@ -992,6 +1015,17 @@
              </div>`
           : "";
 
+    const rel = getAndroidReliabilityStatus();
+    const androidDelayBanner = rel.show
+      ? `<div class="rem-perm-note" id="pomo-android-reliability" style="flex-direction:column;align-items:stretch;gap:7px">
+           <span>⚡ Prevent delayed alerts on Android</span>
+           <div style="display:flex;gap:6px;flex-wrap:wrap">
+             ${!rel.exactAlarms ? `<button type="button" class="btn-ghost btn-sm" id="pomo-open-exact-alarm" style="height:28px;font-size:11px;flex:1">Exact Alarms</button>` : ""}
+             ${!rel.ignoringBattery ? `<button type="button" class="btn-ghost btn-sm" id="pomo-open-battery" style="height:28px;font-size:11px;flex:1">Unrestricted Battery</button>` : ""}
+           </div>
+         </div>`
+      : "";
+
     const listHtml =
       reminders.length === 0
         ? `<div class="rem-empty">
@@ -1030,6 +1064,7 @@
           <button type="button" class="btn-gold btn-sm" id="pomo-add-reminder">+ Reminder</button>
         </div>
         ${permBanner}
+        ${androidDelayBanner}
         ${listHtml}
       </section>
     `;
@@ -1214,6 +1249,28 @@
 
     const reqPermBtn = root.querySelector("#pomo-req-perm");
     if (reqPermBtn) reqPermBtn.addEventListener("click", requestNotificationPermission);
+
+    const exactAlarmBtn = root.querySelector("#pomo-open-exact-alarm");
+    if (exactAlarmBtn) {
+      exactAlarmBtn.addEventListener("click", () => {
+        try {
+          if (window.ColdStartBridge && typeof window.ColdStartBridge.openExactAlarmSettings === "function") {
+            window.ColdStartBridge.openExactAlarmSettings();
+          }
+        } catch (_) {}
+      });
+    }
+
+    const batteryBtn = root.querySelector("#pomo-open-battery");
+    if (batteryBtn) {
+      batteryBtn.addEventListener("click", () => {
+        try {
+          if (window.ColdStartBridge && typeof window.ColdStartBridge.openBatterySettings === "function") {
+            window.ColdStartBridge.openBatterySettings();
+          }
+        } catch (_) {}
+      });
+    }
 
     root.querySelectorAll("[data-rem-load]").forEach(btn => {
       btn.addEventListener("click", () => {

@@ -143,6 +143,17 @@
     return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback;
   }
 
+  function sanitizeHexColor(val, fallback = "#f5b942") {
+    const s = String(val ?? "").trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : fallback;
+  }
+
+  function clampStr(val, maxLen, fallback = "") {
+    const s = String(val ?? "");
+    const trimmed = maxLen > 0 ? s.slice(0, maxLen) : s;
+    return trimmed || fallback;
+  }
+
   function cloneData(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
@@ -190,7 +201,7 @@
     const rawSettings = base.settings && typeof base.settings === "object" ? base.settings : {};
 
     const settings = {
-      name: typeof rawSettings.name === "string" && rawSettings.name.trim() ? rawSettings.name : "Friend",
+      name: typeof rawSettings.name === "string" && rawSettings.name.trim() ? clampStr(rawSettings.name.trim(), 40, "Friend") : "Friend",
       soundEnabled: rawSettings.soundEnabled !== undefined ? Boolean(rawSettings.soundEnabled) : true,
       pomodoro: normalizePomodoroSettings(rawSettings.pomodoro),
       onboardingDone: rawSettings.onboardingDone !== undefined ? Boolean(rawSettings.onboardingDone) : true,
@@ -205,13 +216,13 @@
             const deletedAt = typeof h.deletedAt === "number" && Number.isFinite(h.deletedAt) ? h.deletedAt : null;
             const isMeasurable = h.type === "measurable";
             return {
-              id: String(h.id),
-              name: String(h.name || "Habit"),
-              emoji: String(h.emoji || "🔥"),
-              color: String(h.color || "#f5b942"),
+              id: clampStr(h.id, 64),
+              name: clampStr(h.name || "Habit", 80, "Habit"),
+              emoji: clampStr(h.emoji || "🔥", 16, "🔥"),
+              color: sanitizeHexColor(h.color, "#f5b942"),
               type: isMeasurable ? "measurable" : "yes_no",
               target: isMeasurable ? Math.max(1, Number(h.target) || 1) : 1,
-              unit: isMeasurable ? String(h.unit || "") : "",
+              unit: isMeasurable ? clampStr(h.unit || "", 24) : "",
               checkins: normalizeCheckins(h.checkins),
               updatedAt: toEpochMs(h.updatedAt, deletedAt ?? fallbackTs),
               deletedAt
@@ -228,12 +239,12 @@
             const deletedAt = typeof t.deletedAt === "number" && Number.isFinite(t.deletedAt) ? t.deletedAt : null;
             const derivedTs = deletedAt ?? completedAt ?? createdAt;
             return {
-              id: String(t.id),
-              text: String(t.text || ""),
+              id: clampStr(t.id, 64),
+              text: clampStr(t.text || "", 500),
               completed: Boolean(t.completed),
               completedAt,
               starred: Boolean(t.starred),
-              due: String(t.due || ""),
+              due: clampStr(t.due || "", 32),
               createdAt,
               updatedAt: toEpochMs(t.updatedAt, derivedTs),
               deletedAt
@@ -248,16 +259,16 @@
             const deletedAt = typeof r.deletedAt === "number" && Number.isFinite(r.deletedAt) ? r.deletedAt : null;
             const steps = Array.isArray(r.steps)
               ? r.steps.map((s, idx) => ({
-                  id: String(s?.id || `st_${idx + 1}`),
-                  title: String(s?.title || "Step"),
+                  id: clampStr(s?.id || `st_${idx + 1}`, 64),
+                  title: clampStr(s?.title || "Step", 80, "Step"),
                   seconds: Math.max(0, Number(s?.seconds) || 0)
                 }))
               : [];
             return {
-              id: String(r.id),
-              name: String(r.name || "Routine"),
-              emoji: String(r.emoji || "⏱️"),
-              color: String(r.color || "#f5b942"),
+              id: clampStr(r.id, 64),
+              name: clampStr(r.name || "Routine", 80, "Routine"),
+              emoji: clampStr(r.emoji || "⏱️", 16, "⏱️"),
+              color: sanitizeHexColor(r.color, "#f5b942"),
               steps,
               completions: normalizeCompletions(r.completions),
               updatedAt: toEpochMs(r.updatedAt, deletedAt ?? fallbackTs),
@@ -280,8 +291,8 @@
               ? Array.from(new Set(rem.days.map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b)
               : [];
             return {
-              id: String(rem.id),
-              task: String(rem.task || "Focus").trim() || "Focus",
+              id: clampStr(rem.id, 64),
+              task: clampStr(String(rem.task || "Focus").trim(), 80, "Focus") || "Focus",
               durationMin,
               time: timeStr,
               days: rawDays.length > 0 ? rawDays : [0, 1, 2, 3, 4, 5, 6],
@@ -296,12 +307,12 @@
     if (base.journal && typeof base.journal === "object") {
       for (const [day, entry] of Object.entries(base.journal)) {
         if (!entry || typeof entry !== "object") continue;
-        journal[day] = {
-          mood: String(entry.mood || ""),
-          win: String(entry.win || ""),
-          grateful: String(entry.grateful || ""),
-          focus: String(entry.focus || ""),
-          note: String(entry.note || ""),
+        journal[clampStr(day, 32)] = {
+          mood: clampStr(entry.mood || "", 32),
+          win: clampStr(entry.win || "", 10000),
+          grateful: clampStr(entry.grateful || "", 10000),
+          focus: clampStr(entry.focus || "", 10000),
+          note: clampStr(entry.note || "", 10000),
           updatedAt: toEpochMs(entry.updatedAt, fallbackTs)
         };
       }
@@ -1440,7 +1451,7 @@
       const target = type === "measurable" ? Math.max(1, Number(sheet.querySelector("#hf-target").value) || 1) : 1;
       const unit = type === "measurable" ? sheet.querySelector("#hf-unit").value.trim() : "";
       const emoji = sheet.querySelector("#hf-emoji").value || "🔥";
-      const color = sheet.querySelector("#hf-color").value || "#f5b942";
+      const color = sanitizeHexColor(sheet.querySelector("#hf-color").value, "#f5b942");
       const now = Date.now();
       if (existing) {
         Object.assign(existing, { name, emoji, color, type, target, unit, updatedAt: now });
@@ -1611,7 +1622,7 @@
       const cleanedSteps = steps.map(s => ({ id: s.id || uid("st"), title: s.title.trim() || "Step", seconds: Math.max(0, Number(s.seconds) || 0) }));
       if (!name || cleanedSteps.length === 0) return;
       const emoji = sheet.querySelector("#rf-emoji").value || "⏱️";
-      const color = sheet.querySelector("#rf-color").value || "#f5b942";
+      const color = sanitizeHexColor(sheet.querySelector("#rf-color").value, "#f5b942");
       const now = Date.now();
       if (existing) {
         Object.assign(existing, { name, emoji, color, steps: cleanedSteps, updatedAt: now });
@@ -2250,6 +2261,7 @@
     function parseBackupInput() {
       const text = backupArea.value.trim();
       if (!text) throw new Error("Empty backup");
+      if (text.length > 2000000) throw new Error("Backup too large");
       const parsed = JSON.parse(text);
       if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.habits)) {
         throw new Error("Invalid backup");
