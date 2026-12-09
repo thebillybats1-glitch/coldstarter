@@ -1822,6 +1822,38 @@
     }
   }
 
+  let landingVisible = false;
+  let authReturnTarget = "app";
+
+  function isNativeOrStandalone() {
+    if (location.protocol === "file:") return true;
+    if (window.ColdStartBridge) return true;
+    if (window.webkit?.messageHandlers?.ColdStartIOS) return true;
+    if (window.matchMedia?.("(display-mode: standalone)")?.matches) return true;
+    if (window.navigator?.standalone === true) return true;
+    return false;
+  }
+
+  function showLandingView() {
+    const landing = document.getElementById("landing-view");
+    if (!landing) return;
+    closeModal();
+    closeAuthScreen();
+    landing.classList.remove("hidden");
+    landing.scrollTop = 0;
+    landingVisible = true;
+  }
+
+  function enterWebApp({ triggerOnboarding = true } = {}) {
+    const landing = document.getElementById("landing-view");
+    if (landing) landing.classList.add("hidden");
+    landingVisible = false;
+    render();
+    if (triggerOnboarding && !state.settings.onboardingDone && currentTab === "today") {
+      openQuickStartGuide(0);
+    }
+  }
+
   function closeAuthScreen() {
     const root = document.getElementById("auth-root");
     if (!root) return;
@@ -1829,10 +1861,14 @@
     root.innerHTML = "";
   }
 
-  function openAuthScreen(initialMode = "signin") {
+  function openAuthScreen(initialMode = "signin", opts = {}) {
     const root = document.getElementById("auth-root");
     const cloud = window.ColdStartCloud;
     if (!root || !cloud) return;
+
+    authReturnTarget = opts?.returnTo === "landing" || (opts?.returnTo !== "app" && landingVisible)
+      ? "landing"
+      : "app";
 
     let mode = ["signin", "signup", "forgot", "recovery"].includes(initialMode) ? initialMode : "signin";
     let draftEmail = "";
@@ -1844,6 +1880,8 @@
       const isForgot = mode === "forgot";
       const isRecovery = mode === "recovery";
       const showGoogleSlot = mode === "signin" || mode === "signup";
+      const showTabs = mode === "signin" || mode === "signup";
+      const backLabel = authReturnTarget === "landing" ? "← Back to home" : "← Back to app";
 
       const title = isSignup
         ? "Create your account"
@@ -1871,13 +1909,20 @@
 
       root.innerHTML = `
         <div class="auth-topbar">
-          <button type="button" class="auth-back-btn" id="auth-back">← Back to app</button>
+          <button type="button" class="auth-back-btn" id="auth-back">${backLabel}</button>
         </div>
         <div class="auth-center">
           <div class="auth-card">
             <img src="./icon-192.png" alt="ColdStart" class="auth-logo" />
             <h2 class="auth-title">${title}</h2>
             <p class="auth-subtitle">${subtitle}</p>
+
+            ${showTabs ? `
+              <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+                <button type="button" class="auth-tab-btn ${mode === "signin" ? "active" : ""}" id="auth-tab-signin" role="tab" aria-selected="${mode === "signin"}">Sign in</button>
+                <button type="button" class="auth-tab-btn ${mode === "signup" ? "active" : ""}" id="auth-tab-signup" role="tab" aria-selected="${mode === "signup"}">Create account</button>
+              </div>
+            ` : ""}
 
             ${showGoogleSlot ? `
               <div id="auth-google-section" class="auth-google-section hidden">
@@ -1925,8 +1970,6 @@
 
             <div class="auth-links">
               ${mode === "signin" ? `<button type="button" class="auth-link-btn" id="auth-go-forgot">Forgot your password?</button>` : ""}
-              ${mode === "signin" ? `<button type="button" class="auth-link-btn" id="auth-go-signup">Don't have an account? Create an account</button>` : ""}
-              ${mode === "signup" ? `<button type="button" class="auth-link-btn" id="auth-go-signin">Already have an account? Sign in</button>` : ""}
               ${mode === "forgot" ? `<button type="button" class="auth-link-btn" id="auth-go-signin">Back to sign in</button>` : ""}
               ${mode === "recovery" ? `<button type="button" class="auth-link-btn" id="auth-go-back">Cancel and return to app</button>` : ""}
               <div class="auth-footnote">Offline-first: your local data merges safely when you sign in.</div>
@@ -1975,9 +2018,21 @@
         });
       }
 
+      function switchMode(nextMode) {
+        if (mode === nextMode) return;
+        if (emailInp) draftEmail = emailInp.value.trim();
+        mode = nextMode;
+        drawAuthScreen();
+      }
+
       root.querySelector("#auth-back").addEventListener("click", closeAuthScreen);
       const cancelBackBtn = root.querySelector("#auth-go-back");
       if (cancelBackBtn) cancelBackBtn.addEventListener("click", closeAuthScreen);
+
+      const tabSignin = root.querySelector("#auth-tab-signin");
+      if (tabSignin) tabSignin.addEventListener("click", () => switchMode("signin"));
+      const tabSignup = root.querySelector("#auth-tab-signup");
+      if (tabSignup) tabSignup.addEventListener("click", () => switchMode("signup"));
 
       if (passToggle && passInp) {
         passToggle.addEventListener("click", () => {
@@ -1989,31 +2044,10 @@
       }
 
       const goForgot = root.querySelector("#auth-go-forgot");
-      if (goForgot) {
-        goForgot.addEventListener("click", () => {
-          if (emailInp) draftEmail = emailInp.value.trim();
-          mode = "forgot";
-          drawAuthScreen();
-        });
-      }
-
-      const goSignup = root.querySelector("#auth-go-signup");
-      if (goSignup) {
-        goSignup.addEventListener("click", () => {
-          if (emailInp) draftEmail = emailInp.value.trim();
-          mode = "signup";
-          drawAuthScreen();
-        });
-      }
+      if (goForgot) goForgot.addEventListener("click", () => switchMode("forgot"));
 
       const goSignin = root.querySelector("#auth-go-signin");
-      if (goSignin) {
-        goSignin.addEventListener("click", () => {
-          if (emailInp) draftEmail = emailInp.value.trim();
-          mode = "signin";
-          drawAuthScreen();
-        });
-      }
+      if (goSignin) goSignin.addEventListener("click", () => switchMode("signin"));
 
       root.querySelector("#auth-save-cfg").addEventListener("click", () => {
         persistConfigInputs();
@@ -2066,13 +2100,13 @@
           if (mode === "signin") {
             await cloud.signInWithPassword(email, password);
             closeAuthScreen();
-            render();
+            enterWebApp({ triggerOnboarding: false });
             showToast("Signed in — syncing your data ✓");
           } else if (mode === "signup") {
             const res = await cloud.signUpWithPassword(email, password);
             if (res.session) {
               closeAuthScreen();
-              render();
+              enterWebApp({ triggerOnboarding: false });
               showToast("Account created — Cloud Sync active ✓");
             } else if (res.needsEmailConfirmation) {
               showMsg(
@@ -2092,6 +2126,7 @@
           } else if (mode === "recovery") {
             await cloud.updatePassword(password);
             closeAuthScreen();
+            enterWebApp({ triggerOnboarding: false });
             showToast("Password updated ✓");
           }
         } catch (err) {
@@ -2975,8 +3010,47 @@
   }
 
   registerServiceWorker();
-  render();
-  if (!state.settings.onboardingDone && currentTab === "today") {
-    openQuickStartGuide(0);
+
+  document.querySelectorAll("[data-lp-action]").forEach(el => {
+    el.addEventListener("click", e => {
+      const action = el.dataset.lpAction;
+      if (action === "open-app") {
+        if (location.hash === "#home") {
+          try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+        }
+        enterWebApp({ triggerOnboarding: true });
+      } else if (action === "signin") {
+        openAuthScreen("signin", { returnTo: "landing" });
+      } else if (action === "signup") {
+        openAuthScreen("signup", { returnTo: "landing" });
+      } else if (action === "scroll-top") {
+        e.preventDefault();
+        const lv = document.getElementById("landing-view");
+        if (lv) lv.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  });
+
+  const topbarBrand = document.getElementById("topbar-brand");
+  if (topbarBrand && !isNativeOrStandalone()) {
+    topbarBrand.style.cursor = "pointer";
+    topbarBrand.title = "ColdStart Home";
+    topbarBrand.addEventListener("click", showLandingView);
+  }
+
+  const initialHash = String(location.hash || "").toLowerCase();
+  const hasSupabaseHash = /access_token=|error=/.test(initialHash);
+  const alreadySignedIn = Boolean(window.ColdStartCloud?.isSignedIn());
+
+  if (isNativeOrStandalone() || hasSupabaseHash || initialHash === "#app" || (alreadySignedIn && initialHash !== "#home")) {
+    enterWebApp({ triggerOnboarding: true });
+  } else {
+    render();
+    showLandingView();
+    if (initialHash === "#login" || initialHash === "#signin") {
+      openAuthScreen("signin", { returnTo: "landing" });
+    } else if (initialHash === "#signup") {
+      openAuthScreen("signup", { returnTo: "landing" });
+    }
   }
 })();
