@@ -6,9 +6,11 @@
   <p>
     <a href="https://coldstarter.vercel.app/"><strong>🌐 Open Web App (PWA)</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
+    <a href="https://github.com/thebillybats1-glitch/coldstart0/releases/latest"><strong>🏷️ Latest Release (v1.3.0)</strong></a>
+    &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="https://coldstarter.vercel.app/ColdStarter.apk"><strong>📱 Download Android APK</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="./coldstart/assets/www/ColdStarter.apk"><strong>📦 APK in Repo</strong></a>
+    <a href="./CHANGELOG.md"><strong>📝 Changelog</strong></a>
   </p>
 </div>
 
@@ -18,10 +20,23 @@
 
 | Platform | Link | Notes |
 | --- | --- | --- |
-| **Web & iOS PWA** | https://coldstarter.vercel.app/ | Installable on iPhone/iPad (**Safari → Share → Add to Home Screen**), full safe-area AMOLED support & offline Service Worker (`coldstart-v13`) |
-| **Android APK (Signed)** | [Download ColdStarter.apk](https://coldstarter.vercel.app/ColdStarter.apk) | Native Android WebView shell (`minSdk 27` / `targetSdk 34`) with native `AlarmManager` notifications & deep-linking |
+| **Web & iOS PWA** | https://coldstarter.vercel.app/ | Installable on iPhone/iPad (**Safari → Share → Add to Home Screen**), full safe-area AMOLED support & Network-First Service Worker (`coldstart-v14`) |
+| **GitHub Releases** | [Latest Release (v1.3.0)](https://github.com/thebillybats1-glitch/coldstart0/releases/latest) | Tagged release notes from [CHANGELOG.md](./CHANGELOG.md) + downloadable `ColdStarter.apk` asset |
+| **Android APK (Signed)** | [Download ColdStarter.apk](https://coldstarter.vercel.app/ColdStarter.apk) | Native Android WebView shell (`minSdk 27` / `targetSdk 34`) with exact `AlarmManager` notifications & deep-linking |
 | **Native iOS App (Swift)** | [ios/](./ios/) · [GitHub Actions IPA](../../actions/workflows/ios-build.yml) | Native SwiftUI + `WKWebView` + `UNUserNotificationCenter` wrapper with automatic macOS `.ipa` CI build |
-| **Direct GitHub APK** | [coldstart/assets/www/ColdStarter.apk](./coldstart/assets/www/ColdStarter.apk) | Latest signed Android release build (`v2`/`v3` zipaligned) |
+| **Direct Repo APK** | [coldstart/assets/www/ColdStarter.apk](./coldstart/assets/www/ColdStarter.apk) | Latest signed Android release build (`v2`/`v3` zipaligned) |
+
+---
+
+## What's New in v1.3.0
+
+- **ColdStarter Rebrand & New Home Page:** Short, focused landing page (`#landing-view`) with desktop/mobile showcase and direct APK download — automatically skipped on Android WebView, iOS WKWebView, installed PWAs, and signed-in web sessions.
+- **Zero-Email Instant Sign Up & Login Tabs:** Full-screen **Sign in | Create account** experience backed by Supabase Email + Password auth, password visibility toggle, password recovery, and dynamic Google OAuth support.
+- **Locked Supabase Configuration:** Removed user-editable Supabase project settings UI and locked project credentials in `coldstart/assets/www/sync.js`.
+- **Reliable Exact Android Alarms:** Uses `AlarmManager.setAlarmClock` + `BootReceiver` rescheduling for on-time focus reminders even in Doze mode.
+- **Instant Web Updates (`coldstart-v14`):** Network-first Service Worker caching for HTML/CSS/JS/JSON with `updateViaCache: "none"` and Vercel cache headers.
+
+See full release history in [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
@@ -46,8 +61,11 @@
 
 ```text
 ├── README.md
-├── vercel.json                       # Zero-build static deployment (outputDirectory: coldstart/assets/www)
-├── .github/workflows/ios-build.yml   # macOS CI workflow building ColdStart-iOS-unsigned.ipa via XcodeGen
+├── CHANGELOG.md                      # Versioned release notes (v1.0.0 – v1.3.0)
+├── vercel.json                       # Static Vercel deployment + no-cache headers for sw.js & index.html
+├── .github/workflows/
+│   ├── ios-build.yml                 # macOS CI workflow building ColdStart-iOS-unsigned.ipa via XcodeGen
+│   └── release.yml                   # Auto-publishes GitHub Releases with ColdStarter.apk on v* tags
 ├── ios/                              # Native iOS wrapper (SwiftUI + WKWebView + UNUserNotificationCenter)
 │   ├── project.yml                   # XcodeGen project definition (bundles ../coldstart/assets/www)
 │   └── ColdStart/

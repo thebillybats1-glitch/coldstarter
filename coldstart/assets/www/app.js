@@ -2781,7 +2781,7 @@
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       const register = () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
       };
       if (document.readyState === "complete") register();
       else window.addEventListener("load", register);

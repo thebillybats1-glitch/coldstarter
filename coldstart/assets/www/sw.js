@@ -1,4 +1,4 @@
-const CACHE_NAME = "coldstart-v13";
+const CACHE_NAME = "coldstart-v14";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -42,6 +42,37 @@ self.addEventListener("fetch", event => {
   if (url.pathname.includes("/auth/v1/") || url.pathname.includes("/rest/v1/")) return;
   if (url.pathname.endsWith(".apk")) return;
   if (url.origin !== self.location.origin) return;
+
+  const isCodeOrDoc =
+    request.mode === "navigate" ||
+    url.pathname === "/" ||
+    /\.(html|js|css|json)$/i.test(url.pathname);
+
+  if (isCodeOrDoc) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          if (response && response.ok && response.type === "basic") {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() =>
+          caches.match(request).then(cached => {
+            if (cached) return cached;
+            if (request.mode === "navigate") {
+              return caches.match("./index.html");
+            }
+            return new Response("Offline", {
+              status: 503,
+              statusText: "Service Unavailable"
+            });
+          })
+        )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(request).then(cached => {
