@@ -28,6 +28,7 @@
   let syncInFlight = null;
   let syncPendingAfterFlight = false;
   let refreshInFlight = null;
+  let cachedProviders = { url: "", data: null };
   const listeners = new Set();
 
   /* -------------------- Storage Helpers -------------------- */
@@ -81,6 +82,7 @@
     } else {
       writeJsonStorage(CFG_STORAGE_KEY, { url, anonKey });
     }
+    cachedProviders = { url: "", data: null };
     emitStatus();
     return getConfig();
   }
@@ -280,6 +282,208 @@
     // Immediately pull & merge cloud state after signing in
     syncNow().catch(() => {});
     return session;
+  }
+
+  async function signUpWithPassword(email, password) {
+    const cfg = requireConfig();
+    const cleanedEmail = String(email || "").trim();
+    const rawPassword = String(password || "");
+    if (!cleanedEmail || !cleanedEmail.includes("@")) {
+      throw new Error("Enter a valid email address.");
+    }
+    if (rawPassword.length < 6) {
+      throw new Error("Password must be at least 6 characters.");
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      throw new Error("You are offline. Connect to the internet to create an account.");
+    }
+
+    const res = await fetch(`${cfg.url}/auth/v1/signup`, {
+      method: "POST",
+      headers: {
+        "apikey": cfg.anonKey,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        email: cleanedEmail,
+        password: rawPassword
+      })
+    });
+
+    const body = await parseResponseBody(res);
+    if (!res.ok) {
+      throw new Error(extractErrorMessage(body, `Sign up failed (${res.status})`));
+    }
+
+    if (body?.access_token) {
+      const session = saveSession(body);
+      if (!session) {
+        throw new Error("Invalid session returned by Supabase.");
+      }
+      setStatus("idle", "");
+      syncNow().catch(() => {});
+      return { session, needsEmailConfirmation: false };
+    }
+
+    const alreadyRegistered = Array.isArray(body?.identities) && body.identities.length === 0;
+    return { session: null, needsEmailConfirmation: true, alreadyRegistered };
+  }
+
+  async function signInWithPassword(email, password) {
+    const cfg = requireConfig();
+    const cleanedEmail = String(email || "").trim();
+    const rawPassword = String(password || "");
+    if (!cleanedEmail || !cleanedEmail.includes("@")) {
+      throw new Error("Enter a valid email address.");
+    }
+    if (!rawPassword) {
+      throw new Error("Enter your password.");
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      throw new Error("You are offline. Connect to the internet to sign in.");
+    }
+
+    const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
+      method: "POST",
+      headers: {
+        "apikey": cfg.anonKey,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        email: cleanedEmail,
+        password: rawPassword
+      })
+    });
+
+    const body = await parseResponseBody(res);
+    if (!res.ok) {
+      const rawMsg = extractErrorMessage(body, `Sign in failed (${res.status})`);
+      const errCode = String(body?.error_code || "").toLowerCase();
+      if (errCode === "invalid_credentials" || /invalid login credentials/i.test(rawMsg)) {
+        throw new Error("Invalid email or password.");
+      }
+      if (/email not confirmed/i.test(rawMsg)) {
+        throw new Error("Email not confirmed yet. Check your inbox or disable 'Confirm email' in Supabase Auth settings.");
+      }
+      throw new Error(rawMsg);
+    }
+
+    const session = saveSession(body);
+    if (!session) {
+      throw new Error("Invalid session returned by Supabase.");
+    }
+
+    setStatus("idle", "");
+    syncNow().catch(() => {});
+    return session;
+  }
+
+  async function resetPassword(email) {
+    const cfg = requireConfig();
+    const cleanedEmail = String(email || "").trim();
+    if (!cleanedEmail || !cleanedEmail.includes("@")) {
+      throw new Error("Enter a valid email address.");
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      throw new Error("You are offline. Connect to the internet to reset your password.");
+    }
+
+    let endpoint = `${cfg.url}/auth/v1/recover`;
+    if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
+      endpoint += `?redirect_to=${encodeURIComponent(location.origin + location.pathname)}`;
+    }
+
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "apikey": cfg.anonKey,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        email: cleanedEmail
+      })
+    });
+
+    const body = await parseResponseBody(res);
+    if (!res.ok) {
+      throw new Error(extractErrorMessage(body, `Could not send reset email (${res.status})`));
+    }
+    return { ok: true, email: cleanedEmail };
+  }
+
+  async function updatePassword(newPassword) {
+    const cfg = requireConfig();
+    const rawPassword = String(newPassword || "");
+    if (rawPassword.length < 6) {
+      throw new Error("Password must be at least 6 characters.");
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      throw new Error("You are offline. Connect to the internet to update your password.");
+    }
+
+    const session = await ensureValidSession();
+    if (!session || !session.access_token) {
+      throw new Error("Please sign in first to update your password.");
+    }
+
+    const res = await fetch(`${cfg.url}/auth/v1/user`, {
+      method: "PUT",
+      headers: {
+        "apikey": cfg.anonKey,
+        "Authorization": `Bearer ${session.access_token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        password: rawPassword
+      })
+    });
+
+    const body = await parseResponseBody(res);
+    if (!res.ok) {
+      throw new Error(extractErrorMessage(body, `Could not update password (${res.status})`));
+    }
+    return { ok: true };
+  }
+
+  async function checkAuthProviders(force = false) {
+    const fallback = { google: false, email: true, mailerAutoconfirm: false };
+    if (!isConfigured() || (typeof navigator !== "undefined" && !navigator.onLine)) {
+      return fallback;
+    }
+    const cfg = getConfig();
+    if (!force && cachedProviders.url === cfg.url && cachedProviders.data) {
+      return cachedProviders.data;
+    }
+    try {
+      const res = await fetch(`${cfg.url}/auth/v1/settings`, {
+        method: "GET",
+        headers: {
+          "apikey": cfg.anonKey
+        }
+      });
+      const body = await parseResponseBody(res);
+      if (!res.ok || !body || typeof body !== "object") {
+        return fallback;
+      }
+      const data = {
+        google: Boolean(body?.external?.google),
+        email: body?.external?.email !== false,
+        mailerAutoconfirm: Boolean(body?.mailer_autoconfirm)
+      };
+      cachedProviders = { url: cfg.url, data };
+      return data;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  function signInWithGoogle() {
+    const cfg = requireConfig();
+    if (typeof location === "undefined" || !location.protocol.startsWith("http")) {
+      throw new Error("Google sign-in is only available on the web app. Use Email & Password here.");
+    }
+    const redirectTo = encodeURIComponent(location.origin + location.pathname);
+    window.location.assign(`${cfg.url}/auth/v1/authorize?provider=google&redirect_to=${redirectTo}`);
   }
 
   async function refreshSession() {
@@ -545,6 +749,7 @@
     const accessToken = params.get("access_token");
     if (!accessToken) return false;
 
+    const hashType = params.get("type") || "";
     const refreshToken = params.get("refresh_token") || "";
     const expiresAtParam = Number(params.get("expires_at"));
     const expiresInParam = Number(params.get("expires_in"));
@@ -591,6 +796,9 @@
     });
     setStatus("idle", "");
     syncNow().catch(() => {});
+    if (hashType === "recovery" && typeof appHooks.onPasswordRecovery === "function") {
+      try { appHooks.onPasswordRecovery(); } catch (_) {}
+    }
     return true;
   }
 
@@ -644,6 +852,12 @@
     isSignedIn,
     signInWithOtp,
     verifyOtp,
+    signUpWithPassword,
+    signInWithPassword,
+    resetPassword,
+    updatePassword,
+    checkAuthProviders,
+    signInWithGoogle,
     refreshSession,
     signOut,
     syncNow,

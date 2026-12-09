@@ -1765,8 +1765,13 @@
     if (pill) {
       pill.classList.remove("is-synced", "is-error");
       if (!info || !info.signedIn) {
-        pill.textContent = "Offline";
-        pill.title = "100% local on-device storage";
+        if (info?.status === "offline") {
+          pill.textContent = "Offline";
+          pill.title = "Offline — local on-device storage";
+        } else {
+          pill.textContent = "Sign in";
+          pill.title = "Sign in for Cloud Sync";
+        }
       } else if (info.status === "syncing") {
         pill.textContent = "Syncing…";
         pill.title = "Syncing with Supabase";
@@ -1815,6 +1820,296 @@
       syncBtn.disabled = info?.status === "syncing";
       syncBtn.textContent = info?.status === "syncing" ? "Syncing..." : "Sync Now";
     }
+  }
+
+  function closeAuthScreen() {
+    const root = document.getElementById("auth-root");
+    if (!root) return;
+    root.classList.add("hidden");
+    root.innerHTML = "";
+  }
+
+  function openAuthScreen(initialMode = "signin") {
+    const root = document.getElementById("auth-root");
+    const cloud = window.ColdStartCloud;
+    if (!root || !cloud) return;
+
+    let mode = ["signin", "signup", "forgot", "recovery"].includes(initialMode) ? initialMode : "signin";
+    let draftEmail = "";
+
+    function drawAuthScreen() {
+      const cfg = cloud.getConfig();
+      const hasCreds = Boolean(cfg.url && cfg.anonKey);
+      const isSignup = mode === "signup";
+      const isForgot = mode === "forgot";
+      const isRecovery = mode === "recovery";
+      const showGoogleSlot = mode === "signin" || mode === "signup";
+
+      const title = isSignup
+        ? "Create your account"
+        : isForgot
+          ? "Reset your password"
+          : isRecovery
+            ? "Set a new password"
+            : "Sign in to ColdStart";
+
+      const subtitle = isSignup
+        ? "Instant zero-email sign up — sync starts immediately."
+        : isForgot
+          ? "Enter your email to receive a password reset link."
+          : isRecovery
+            ? "Choose a new password for your ColdStart account."
+            : "Sync your habits, timers, and journal across devices.";
+
+      const submitLabel = isSignup
+        ? "Create account"
+        : isForgot
+          ? "Send reset link"
+          : isRecovery
+            ? "Update password"
+            : "Sign in";
+
+      root.innerHTML = `
+        <div class="auth-topbar">
+          <button type="button" class="auth-back-btn" id="auth-back">← Back to app</button>
+        </div>
+        <div class="auth-center">
+          <div class="auth-card">
+            <img src="./icon-192.png" alt="ColdStart" class="auth-logo" />
+            <h2 class="auth-title">${title}</h2>
+            <p class="auth-subtitle">${subtitle}</p>
+
+            ${showGoogleSlot ? `
+              <div id="auth-google-section" class="auth-google-section hidden">
+                <button type="button" class="auth-google-btn" id="auth-google-btn">
+                  <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.96 2.31-2.04 3.02l3.3 2.56c1.92-1.77 3.04-4.38 3.04-7.48 0-.72-.06-1.41-.19-2.08H12z"/>
+                    <path fill="#4285F4" d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.3-2.56c-.9.61-2.06.98-3.32.98-2.55 0-4.72-1.72-5.49-4.04l-3.4 2.63C4.76 19.77 8.12 22 12 22z"/>
+                    <path fill="#FBBC05" d="M6.51 13.96A5.99 5.99 0 0 1 6.2 12c0-.68.12-1.34.31-1.96L3.11 7.41A9.96 9.96 0 0 0 2 12c0 1.61.39 3.13 1.11 4.59l3.4-2.63z"/>
+                    <path fill="#34A853" d="M12 6c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 2.99 14.7 2 12 2 8.12 2 4.76 4.23 3.11 7.41l3.4 2.63C7.28 7.72 9.45 6 12 6z"/>
+                  </svg>
+                  <span>Continue with Google</span>
+                </button>
+                <div class="auth-divider"><span>or continue with email</span></div>
+              </div>
+            ` : ""}
+
+            <form id="auth-form" class="auth-form" novalidate>
+              ${!isRecovery ? `
+                <div class="auth-field">
+                  <label for="auth-email">Email</label>
+                  <input id="auth-email" class="auth-input" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" value="${esc(draftEmail)}" required />
+                </div>
+              ` : ""}
+
+              ${!isForgot ? `
+                <div class="auth-field">
+                  <label for="auth-password">${isRecovery ? "New Password" : "Password"}</label>
+                  <div class="auth-pass-wrap">
+                    <input id="auth-password" class="auth-input" type="password" autocomplete="${isSignup || isRecovery ? "new-password" : "current-password"}" placeholder="${isSignup || isRecovery ? "At least 6 characters" : "Your password"}" ${isSignup || isRecovery ? 'minlength="6"' : ""} required />
+                    <button type="button" class="auth-pass-toggle" id="auth-pass-toggle" aria-label="Show password">Show</button>
+                  </div>
+                </div>
+              ` : ""}
+
+              <button type="submit" class="auth-submit-btn" id="auth-submit">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+                  <path d="M3 7l9 6 9-6"></path>
+                </svg>
+                <span id="auth-submit-label">${submitLabel}</span>
+              </button>
+            </form>
+
+            <div id="auth-msg" class="sync-msg hidden" role="status" aria-live="polite"></div>
+
+            <div class="auth-links">
+              ${mode === "signin" ? `<button type="button" class="auth-link-btn" id="auth-go-forgot">Forgot your password?</button>` : ""}
+              ${mode === "signin" ? `<button type="button" class="auth-link-btn" id="auth-go-signup">Don't have an account? Create an account</button>` : ""}
+              ${mode === "signup" ? `<button type="button" class="auth-link-btn" id="auth-go-signin">Already have an account? Sign in</button>` : ""}
+              ${mode === "forgot" ? `<button type="button" class="auth-link-btn" id="auth-go-signin">Back to sign in</button>` : ""}
+              ${mode === "recovery" ? `<button type="button" class="auth-link-btn" id="auth-go-back">Cancel and return to app</button>` : ""}
+              <div class="auth-footnote">Offline-first: your local data merges safely when you sign in.</div>
+            </div>
+          </div>
+
+          <details class="sync-details auth-advanced" ${hasCreds ? "" : "open"}>
+            <summary>
+              <span>Supabase Project Settings</span>
+              <span style="font-size:11px;color:var(--text-muted)">${hasCreds ? "Configured ▾" : "Setup ▾"}</span>
+            </summary>
+            <div class="sync-details-body">
+              <div>
+                <label for="auth-cfg-url" style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Supabase Project URL</label>
+                <input id="auth-cfg-url" class="input" type="url" style="height:36px;font-size:12px" placeholder="https://your-project.supabase.co" value="${esc(cfg.url)}" />
+              </div>
+              <div>
+                <label for="auth-cfg-key" style="font-size:11px;color:var(--text-muted);margin-bottom:4px;display:block">Anon Key</label>
+                <input id="auth-cfg-key" class="input" type="text" style="height:36px;font-size:12px;font-family:monospace" placeholder="eyJhbGciOiJIUzI1NiIs..." value="${esc(cfg.anonKey)}" />
+              </div>
+              <button type="button" class="btn-ghost btn-sm" id="auth-save-cfg">Save Supabase Config</button>
+            </div>
+          </details>
+        </div>
+      `;
+
+      const msgEl = root.querySelector("#auth-msg");
+      const emailInp = root.querySelector("#auth-email");
+      const passInp = root.querySelector("#auth-password");
+      const passToggle = root.querySelector("#auth-pass-toggle");
+      const submitBtn = root.querySelector("#auth-submit");
+      const submitLabelEl = root.querySelector("#auth-submit-label");
+      const urlInp = root.querySelector("#auth-cfg-url");
+      const keyInp = root.querySelector("#auth-cfg-key");
+
+      function showMsg(text, kind = "info") {
+        if (!msgEl) return;
+        msgEl.textContent = text;
+        msgEl.className = `sync-msg ${kind === "error" ? "sync-msg--error" : kind === "ok" ? "sync-msg--ok" : ""}`;
+      }
+
+      function persistConfigInputs() {
+        cloud.setConfig({
+          url: urlInp.value.trim(),
+          anonKey: keyInp.value.trim()
+        });
+      }
+
+      root.querySelector("#auth-back").addEventListener("click", closeAuthScreen);
+      const cancelBackBtn = root.querySelector("#auth-go-back");
+      if (cancelBackBtn) cancelBackBtn.addEventListener("click", closeAuthScreen);
+
+      if (passToggle && passInp) {
+        passToggle.addEventListener("click", () => {
+          const nextVisible = passInp.type === "password";
+          passInp.type = nextVisible ? "text" : "password";
+          passToggle.textContent = nextVisible ? "Hide" : "Show";
+          passToggle.setAttribute("aria-label", nextVisible ? "Hide password" : "Show password");
+        });
+      }
+
+      const goForgot = root.querySelector("#auth-go-forgot");
+      if (goForgot) {
+        goForgot.addEventListener("click", () => {
+          if (emailInp) draftEmail = emailInp.value.trim();
+          mode = "forgot";
+          drawAuthScreen();
+        });
+      }
+
+      const goSignup = root.querySelector("#auth-go-signup");
+      if (goSignup) {
+        goSignup.addEventListener("click", () => {
+          if (emailInp) draftEmail = emailInp.value.trim();
+          mode = "signup";
+          drawAuthScreen();
+        });
+      }
+
+      const goSignin = root.querySelector("#auth-go-signin");
+      if (goSignin) {
+        goSignin.addEventListener("click", () => {
+          if (emailInp) draftEmail = emailInp.value.trim();
+          mode = "signin";
+          drawAuthScreen();
+        });
+      }
+
+      root.querySelector("#auth-save-cfg").addEventListener("click", () => {
+        persistConfigInputs();
+        const updated = cloud.getConfig();
+        if (updated.url && updated.anonKey) {
+          showMsg("Supabase credentials saved locally.", "ok");
+          showToast("Supabase config saved");
+        } else {
+          showMsg("Enter both Supabase Project URL and Anon Key.", "error");
+        }
+      });
+
+      const googleSection = root.querySelector("#auth-google-section");
+      const googleBtn = root.querySelector("#auth-google-btn");
+      if (googleSection && googleBtn && location.protocol.startsWith("http")) {
+        cloud.checkAuthProviders()
+          .then(providers => {
+            if (providers?.google && !root.classList.contains("hidden")) {
+              googleSection.classList.remove("hidden");
+            }
+          })
+          .catch(() => {});
+
+        googleBtn.addEventListener("click", () => {
+          persistConfigInputs();
+          try {
+            cloud.signInWithGoogle();
+          } catch (err) {
+            showMsg(err?.message || "Google sign-in is unavailable.", "error");
+          }
+        });
+      }
+
+      root.querySelector("#auth-form").addEventListener("submit", async e => {
+        e.preventDefault();
+        persistConfigInputs();
+        const email = emailInp ? emailInp.value.trim() : "";
+        const password = passInp ? passInp.value : "";
+
+        submitBtn.disabled = true;
+        submitLabelEl.textContent = isSignup
+          ? "Creating account..."
+          : isForgot
+            ? "Sending..."
+            : isRecovery
+              ? "Updating..."
+              : "Signing in...";
+
+        try {
+          if (mode === "signin") {
+            await cloud.signInWithPassword(email, password);
+            closeAuthScreen();
+            render();
+            showToast("Signed in — syncing your data ✓");
+          } else if (mode === "signup") {
+            const res = await cloud.signUpWithPassword(email, password);
+            if (res.session) {
+              closeAuthScreen();
+              render();
+              showToast("Account created — Cloud Sync active ✓");
+            } else if (res.needsEmailConfirmation) {
+              showMsg(
+                res.alreadyRegistered
+                  ? "An account with this email already exists. Try signing in instead."
+                  : "Account created! Check your inbox to confirm, or turn off 'Confirm email' in Supabase Dashboard -> Auth -> Sign In / Providers -> Email for instant zero-email signup.",
+                res.alreadyRegistered ? "error" : "ok"
+              );
+              submitBtn.disabled = false;
+              submitLabelEl.textContent = submitLabel;
+            }
+          } else if (mode === "forgot") {
+            await cloud.resetPassword(email);
+            showMsg("Password reset email sent! Check your inbox.", "ok");
+            submitBtn.disabled = false;
+            submitLabelEl.textContent = submitLabel;
+          } else if (mode === "recovery") {
+            await cloud.updatePassword(password);
+            closeAuthScreen();
+            showToast("Password updated ✓");
+          }
+        } catch (err) {
+          showMsg(err?.message || "Authentication failed.", "error");
+          submitBtn.disabled = false;
+          submitLabelEl.textContent = submitLabel;
+        }
+      });
+
+      if (emailInp && !draftEmail) {
+        setTimeout(() => emailInp.focus(), 40);
+      } else if (passInp) {
+        setTimeout(() => passInp.focus(), 40);
+      }
+    }
+
+    root.classList.remove("hidden");
+    drawAuthScreen();
   }
 
   function renderCloudSyncSection(container) {
@@ -1874,6 +2169,15 @@
           <span id="cs-live-badge" class="sync-badge ${badge.cls}">${esc(badge.label)}</span>
         </div>
 
+        <p style="margin:0 0 12px;font-size:12.5px;color:var(--text-sec);line-height:1.45">
+          Sign in or create a free account to sync your habits, Pomodoro timers, and journal across Web, Android, and iOS.
+        </p>
+
+        <div class="sync-row" style="margin-bottom:10px">
+          <button type="button" class="btn-gold btn-sm" id="cs-open-signin" style="flex:1;height:38px">Sign in</button>
+          <button type="button" class="btn-ghost btn-sm" id="cs-open-signup" style="flex:1;height:38px">Create Account</button>
+        </div>
+
         <details class="sync-details" ${hasCreds ? "" : "open"}>
           <summary>
             <span>Supabase Project Settings</span>
@@ -1892,33 +2196,13 @@
           </div>
         </details>
 
-        <div class="field" style="margin-bottom:8px">
-          <label for="cs-email">Email</label>
-          <div class="sync-row">
-            <input id="cs-email" class="input" type="email" autocomplete="email" placeholder="you@example.com" style="flex:1;height:38px" />
-            <button type="button" class="btn-ghost btn-sm" id="cs-send-otp" style="height:38px;white-space:nowrap">Send Login Code</button>
-          </div>
-        </div>
-
-        <div class="field" style="margin-bottom:0">
-          <label for="cs-otp">6-Digit Login Code</label>
-          <div class="sync-row">
-            <input id="cs-otp" class="input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" style="flex:1;height:38px;letter-spacing:0.16em;font-weight:700" />
-            <button type="button" class="btn-gold btn-sm" id="cs-verify-otp" style="height:38px;white-space:nowrap">Verify &amp; Connect</button>
-          </div>
-        </div>
-
         <div id="cs-auth-msg" class="sync-msg hidden"></div>
       </section>
     `;
 
     const urlInp = container.querySelector("#cs-url");
     const keyInp = container.querySelector("#cs-anon-key");
-    const emailInp = container.querySelector("#cs-email");
-    const otpInp = container.querySelector("#cs-otp");
     const msgEl = container.querySelector("#cs-auth-msg");
-    const sendBtn = container.querySelector("#cs-send-otp");
-    const verifyBtn = container.querySelector("#cs-verify-otp");
 
     function showAuthMsg(text, kind = "info") {
       msgEl.textContent = text;
@@ -1943,38 +2227,16 @@
       }
     });
 
-    sendBtn.addEventListener("click", async () => {
+    container.querySelector("#cs-open-signin").addEventListener("click", () => {
       persistDraftConfig();
-      const email = emailInp.value.trim();
-      sendBtn.disabled = true;
-      sendBtn.textContent = "Sending...";
-      try {
-        await cloud.signInWithOtp(email);
-        showAuthMsg("Login code sent! Check your email and enter the 6-digit code below.", "ok");
-        otpInp.focus();
-      } catch (err) {
-        showAuthMsg(err?.message || "Failed to send login code.", "error");
-      } finally {
-        sendBtn.disabled = false;
-        sendBtn.textContent = "Send Login Code";
-      }
+      closeModal();
+      openAuthScreen("signin");
     });
 
-    verifyBtn.addEventListener("click", async () => {
+    container.querySelector("#cs-open-signup").addEventListener("click", () => {
       persistDraftConfig();
-      const email = emailInp.value.trim();
-      const code = otpInp.value.trim();
-      verifyBtn.disabled = true;
-      verifyBtn.textContent = "Verifying...";
-      try {
-        await cloud.verifyOtp(email, code);
-        renderCloudSyncSection(container);
-        showToast("Connected to Cloud Sync ✓");
-      } catch (err) {
-        showAuthMsg(err?.message || "Invalid or expired login code.", "error");
-        verifyBtn.disabled = false;
-        verifyBtn.textContent = "Verify & Connect";
-      }
+      closeModal();
+      openAuthScreen("signup");
     });
   }
 
@@ -2591,6 +2853,7 @@
     mergeStates
   };
   window.openQuickStartGuide = openQuickStartGuide;
+  window.openAuthScreen = openAuthScreen;
 
   /* -------------------- Global Listeners & Boot -------------------- */
   document.querySelectorAll(".nav-item").forEach(btn => {
@@ -2601,6 +2864,22 @@
   });
 
   document.getElementById("btn-settings").addEventListener("click", openSettingsModal);
+  const syncPill = document.getElementById("sync-status-pill");
+  if (syncPill) {
+    syncPill.addEventListener("click", () => {
+      if (window.ColdStartCloud?.isSignedIn()) openSettingsModal();
+      else openAuthScreen("signin");
+    });
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") {
+      const authRoot = document.getElementById("auth-root");
+      if (authRoot && !authRoot.classList.contains("hidden")) {
+        closeAuthScreen();
+      }
+    }
+  });
 
   document.getElementById("modal-root").addEventListener("click", e => {
     if (e.target.id === "modal-root" || e.target.closest("[data-action='close-modal']")) {
@@ -2620,6 +2899,9 @@
       mergeStates,
       onStateMerged: () => {
         render();
+      },
+      onPasswordRecovery: () => {
+        openAuthScreen("recovery");
       }
     });
     updateSyncStatusUI(window.ColdStartCloud.getStatus());
