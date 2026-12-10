@@ -34,6 +34,68 @@
     return-void
 
     :cond_reminder
+    const-string v1, "todo_action_done"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :cond_check_snooze
+
+    const-string v1, "todo_id"
+    invoke-virtual {p2, v1}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+
+    const-string v2, "notif_id"
+    const v3, 0x30d40
+    invoke-virtual {p2, v2, v3}, Landroid/content/Intent;->getIntExtra(Ljava/lang/String;I)I
+    move-result v2
+
+    invoke-static {p1, v1, v2}, Lapp/coldstart/android/ReminderScheduler;->handleTodoMarkDone(Landroid/content/Context;Ljava/lang/String;I)V
+    return-void
+
+    :cond_check_snooze
+    const-string v1, "todo_action_snooze"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :cond_check_todo
+
+    const-string v1, "todo_id"
+    invoke-virtual {p2, v1}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+
+    const-string v2, "task"
+    invoke-virtual {p2, v2}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+
+    const-string v3, "notif_id"
+    const v4, 0x30d40
+    invoke-virtual {p2, v3, v4}, Landroid/content/Intent;->getIntExtra(Ljava/lang/String;I)I
+    move-result v3
+
+    invoke-static {p1, v1, v2, v3}, Lapp/coldstart/android/ReminderScheduler;->handleTodoSnooze(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;I)V
+    return-void
+
+    :cond_check_todo
+    const-string v1, "todo_reminder"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :cond_pomo_reminder
+
+    const-string v1, "task"
+    invoke-virtual {p2, v1}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+
+    const-string v2, "todo_id"
+    invoke-virtual {p2, v2}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v2
+
+    const-string v3, "notif_id"
+    const v4, 0x30d40
+    invoke-virtual {p2, v3, v4}, Landroid/content/Intent;->getIntExtra(Ljava/lang/String;I)I
+    move-result v3
+
+    invoke-static {p1, v1, v2, v3}, Lapp/coldstart/android/ReminderScheduler;->showTodoReminderNotification(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;I)V
+    return-void
+
+    :cond_pomo_reminder
     const-string v1, "task"
     invoke-virtual {p2, v1}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
     move-result-object v1

@@ -153,6 +153,66 @@
     return-void
 .end method
 
+.method public syncTaskReminders(Ljava/lang/String;)V
+    .locals 3
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    if-nez p1, :non_null
+    const-string p1, "[]"
+    :non_null
+
+    iget-object v0, p0, Lapp/coldstart/android/ColdStartBridge;->context:Landroid/content/Context;
+    const-string v1, "coldstart_store"
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v1
+
+    invoke-interface {v1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    const-string v2, "task_reminders"
+    invoke-interface {v1, v2, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    move-result-object v1
+    invoke-interface {v1}, Landroid/content/SharedPreferences$Editor;->apply()V
+
+    invoke-static {v0, p1}, Lapp/coldstart/android/ReminderScheduler;->scheduleTaskReminders(Landroid/content/Context;Ljava/lang/String;)V
+    return-void
+.end method
+
+.method public scheduleTaskReminder(ILjava/lang/String;Ljava/lang/String;J)V
+    .locals 6
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    iget-object v0, p0, Lapp/coldstart/android/ColdStartBridge;->context:Landroid/content/Context;
+    move v1, p1
+    move-object v2, p2
+    move-object v3, p3
+    move-wide v4, p4
+    invoke-static/range {v0 .. v5}, Lapp/coldstart/android/ReminderScheduler;->scheduleTaskReminder(Landroid/content/Context;ILjava/lang/String;Ljava/lang/String;J)V
+    return-void
+.end method
+
+.method public cancelTaskReminder(I)V
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    iget-object v0, p0, Lapp/coldstart/android/ColdStartBridge;->context:Landroid/content/Context;
+    invoke-static {v0, p1}, Lapp/coldstart/android/ReminderScheduler;->cancelTaskReminder(Landroid/content/Context;I)V
+    return-void
+.end method
+
+.method public dismissTaskNotification(I)V
+    .locals 1
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    iget-object v0, p0, Lapp/coldstart/android/ColdStartBridge;->context:Landroid/content/Context;
+    invoke-static {v0, p1}, Lapp/coldstart/android/ReminderScheduler;->dismissTaskNotification(Landroid/content/Context;I)V
+    return-void
+.end method
+
 .method public scheduleSessionEnd(Ljava/lang/String;JI)V
     .locals 1
     .annotation runtime Landroid/webkit/JavascriptInterface;

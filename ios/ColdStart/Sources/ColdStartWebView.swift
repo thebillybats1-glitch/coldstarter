@@ -77,6 +77,9 @@ struct ColdStartWebView: UIViewRepresentable {
           };
           window.__coldstartPushLaunch = function(jsonStr) {
             _pendingLaunch = String(jsonStr || "");
+            if (window.ColdStartApp && typeof window.ColdStartApp.checkNativeLaunch === "function") {
+              window.ColdStartApp.checkNativeLaunch();
+            }
             if (window.ColdStartPomodoro && typeof window.ColdStartPomodoro.checkNativeLaunch === "function") {
               window.ColdStartPomodoro.checkNativeLaunch();
             }
@@ -95,6 +98,23 @@ struct ColdStartWebView: UIViewRepresentable {
             },
             syncReminders: function(json) {
               post("syncReminders", { json: String(json || "[]") });
+            },
+            syncTaskReminders: function(json) {
+              post("syncTaskReminders", { json: String(json || "[]") });
+            },
+            scheduleTaskReminder: function(notifId, taskId, title, triggerAtMs) {
+              post("scheduleTaskReminder", {
+                notificationId: Number(notifId) || 0,
+                id: String(taskId || ""),
+                title: String(title || "Task Reminder"),
+                triggerAtMs: Number(triggerAtMs) || 0
+              });
+            },
+            cancelTaskReminder: function(notifId) {
+              post("cancelTaskReminder", { notificationId: Number(notifId) || 0 });
+            },
+            dismissTaskNotification: function(notifId) {
+              post("dismissTaskNotification", { notificationId: Number(notifId) || 0 });
             },
             scheduleSessionEnd: function(task, triggerAtMs, breakMin) {
               post("scheduleSessionEnd", {
@@ -147,7 +167,21 @@ struct ColdStartWebView: UIViewRepresentable {
                 let granted = (note.object as? Bool) ?? false
                 self?.webView?.evaluateJavaScript("window.__coldstartSetPermission && window.__coldstartSetPermission(\(granted ? "true" : "false"))", completionHandler: nil)
             }
-            observers = [deepLinkObs, permObs]
+            let taskActObs = NotificationCenter.default.addObserver(
+                forName: .coldStartTaskAction,
+                object: nil,
+                queue: .main
+            ) { [weak self] note in
+                guard let json = note.object as? String else { return }
+                let latestState = UserDefaults.standard.string(forKey: kColdStartStateKey) ?? ""
+                let stateLit = ColdStartWebView.jsStringLiteral(latestState)
+                let lit = ColdStartWebView.jsStringLiteral(json)
+                self?.webView?.evaluateJavaScript(
+                    "if(window.ColdStartBridge){window.ColdStartBridge.load=function(){return \(stateLit);};} window.ColdStartNotifications && window.ColdStartNotifications.handleNativeAction && window.ColdStartNotifications.handleNativeAction(\(lit))",
+                    completionHandler: nil
+                )
+            }
+            observers = [deepLinkObs, permObs, taskActObs]
         }
 
         deinit {
@@ -174,6 +208,22 @@ struct ColdStartWebView: UIViewRepresentable {
                 if let json = body["json"] as? String {
                     NotificationManager.shared.syncReminders(jsonString: json)
                 }
+            case "syncTaskReminders":
+                if let json = body["json"] as? String {
+                    NotificationManager.shared.syncTaskReminders(jsonString: json)
+                }
+            case "scheduleTaskReminder":
+                let notifId = body["notificationId"] as? Int ?? 0
+                let taskId = body["id"] as? String ?? ""
+                let title = body["title"] as? String ?? "Task Reminder"
+                let triggerAtMs = body["triggerAtMs"] as? Double ?? 0
+                NotificationManager.shared.scheduleTaskReminder(notificationId: notifId, taskId: taskId, title: title, triggerAtMs: triggerAtMs)
+            case "cancelTaskReminder":
+                let notifId = body["notificationId"] as? Int ?? 0
+                NotificationManager.shared.cancelTaskReminder(notificationId: notifId)
+            case "dismissTaskNotification":
+                let notifId = body["notificationId"] as? Int ?? 0
+                NotificationManager.shared.dismissTaskNotification(notificationId: notifId)
             case "scheduleSessionEnd":
                 let task = body["task"] as? String ?? "Pomodoro"
                 let triggerAtMs = body["triggerAtMs"] as? Double ?? 0

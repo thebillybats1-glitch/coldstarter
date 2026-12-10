@@ -461,6 +461,12 @@
   /* -------------------- Deep-Link Handling (Android + Web PWA) -------------------- */
   function openFromNotification(payload) {
     if (!payload || typeof payload !== "object") return false;
+    if (payload.openTodos) {
+      if (typeof hooks.onOpenTodos === "function") {
+        hooks.onOpenTodos(typeof payload.todoId === "string" ? payload.todoId : "");
+      }
+      return true;
+    }
     const settings = getSettings();
     const task = typeof payload.task === "string" ? payload.task.trim() : "";
     const hasTask = task.length > 0;
@@ -519,6 +525,13 @@
     try {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get("tab");
+      if (tab === "todos") {
+        const todoId = params.get("todoId") || "";
+        try {
+          history.replaceState(null, "", window.location.pathname + window.location.hash);
+        } catch (_) {}
+        return openFromNotification({ openTodos: true, todoId });
+      }
       const task = params.get("task");
       if (tab !== "pomodoro" && !task) return false;
 
@@ -1352,6 +1365,8 @@
       window.__coldstartSwMsgBound = true;
       navigator.serviceWorker.addEventListener("message", event => {
         if (event.data && event.data.type === "POMODORO_DEEP_LINK") {
+          openFromNotification(event.data);
+        } else if (event.data && event.data.type === "TODO_DEEP_LINK") {
           openFromNotification(event.data);
         }
       });

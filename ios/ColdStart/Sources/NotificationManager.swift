@@ -4,6 +4,7 @@ import UserNotifications
 extension Notification.Name {
     static let coldStartDeepLink = Notification.Name("coldStartDeepLink")
     static let coldStartPermissionChanged = Notification.Name("coldStartPermissionChanged")
+    static let coldStartTaskAction = Notification.Name("coldStartTaskAction")
 }
 
 private struct NativeReminderItem: Decodable {
@@ -15,13 +16,25 @@ private struct NativeReminderItem: Decodable {
     let daysMask: Int
 }
 
+private struct NativeTaskReminderItem: Decodable {
+    let id: String
+    let notificationId: Int
+    let title: String
+    let triggerAtMs: Double
+}
+
 final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationManager()
 
     static let reminderCategoryId = "COLDSTART_REMINDER"
     static let startNowActionId = "START_NOW"
+    static let taskReminderCategoryId = "COLDSTART_TASK_REMINDER"
+    static let markDoneActionId = "MARK_DONE"
+    static let snooze15mActionId = "SNOOZE_15M"
     static let sessionEndRequestId = "coldstart_session_end"
     static let reminderPrefix = "coldstart_rem_"
+    static let taskReminderPrefix = "coldstart_todo_"
+    static let stateStorageKey = "coldstart_state"
 
     private(set) var hasPermission: Bool = false
     private(set) var pendingLaunchJson: String = ""
@@ -45,7 +58,24 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
             intentIdentifiers: [],
             options: []
         )
-        center.setNotificationCategories([category])
+
+        let markDoneAction = UNNotificationAction(
+            identifier: Self.markDoneActionId,
+            title: "Mark Done",
+            options: []
+        )
+        let snoozeAction = UNNotificationAction(
+            identifier: Self.snooze15mActionId,
+            title: "Snooze 15m",
+            options: []
+        )
+        let taskCategory = UNNotificationCategory(
+            identifier: Self.taskReminderCategoryId,
+            actions: [markDoneAction, snoozeAction],
+            intentIdentifiers: [],
+            options: []
+        )
+        center.setNotificationCategories([category, taskCategory])
         refreshPermissionStatus()
     }
 
@@ -142,6 +172,157 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.sessionEndRequestId])
     }
 
+    func syncTaskReminders(jsonString: String) {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { requests in
+            let oldIds = requests
+                .map(\.identifier)
+                .filter { $0.hasPrefix(Self.taskReminderPrefix) }
+            if !oldIds.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: oldIds)
+            }
+
+            guard let data = jsonString.data(using: .utf8),
+                  let items = try? JSONDecoder().decode([NativeTaskReminderItem].self, from: data) else {
+                return
+            }
+
+            for item in items {
+                self.scheduleTaskReminder(
+                    notificationId: item.notificationId,
+                    taskId: item.id,
+                    title: item.title,
+                    triggerAtMs: item.triggerAtMs
+                )
+            }
+        }
+    }
+
+    func scheduleTaskReminder(notificationId: Int, taskId: String, title: String, triggerAtMs: Double) {
+        guard notificationId > 0 else { return }
+        let seconds = (triggerAtMs / 1000.0) - Date().timeIntervalSince1970
+        guard seconds > 1.0 else { return }
+
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let content = UNMutableNotificationContent()
+        content.title = "Task Reminder"
+        content.body = cleanTitle.isEmpty ? "You have a scheduled task" : cleanTitle
+        content.sound = .default
+        content.categoryIdentifier = Self.taskReminderCategoryId
+        content.userInfo = [
+            "openTodos": true,
+            "todoId": taskId,
+            "taskTitle": cleanTitle,
+            "notificationId": notificationId
+        ]
+
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false)
+        let reqId = "\(Self.taskReminderPrefix)\(notificationId)"
+        let request = UNNotificationRequest(identifier: reqId, content: content, trigger: trigger)
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    func cancelTaskReminder(notificationId: Int) {
+        guard notificationId > 0 else { return }
+        let reqId = "\(Self.taskReminderPrefix)\(notificationId)"
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [reqId])
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [reqId])
+    }
+
+    func dismissTaskNotification(notificationId: Int) {
+        guard notificationId > 0 else { return }
+        let reqId = "\(Self.taskReminderPrefix)\(notificationId)"
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [reqId])
+    }
+
+    private func mutatePersistedTask(todoId: String, mutate: (inout [String: Any]) -> Void) {
+        guard !todoId.isEmpty,
+              let raw = UserDefaults.standard.string(forKey: Self.stateStorageKey),
+              let data = raw.data(using: .utf8),
+              var root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              var todos = root["todos"] as? [[String: Any]] else {
+            return
+        }
+        var changed = false
+        for idx in todos.indices {
+            if (todos[idx]["id"] as? String) == todoId {
+                mutate(&todos[idx])
+                changed = true
+                break
+            }
+        }
+        guard changed else { return }
+        root["todos"] = todos
+        if let updated = try? JSONSerialization.data(withJSONObject: root),
+           let updatedStr = String(data: updated, encoding: .utf8) {
+            UserDefaults.standard.set(updatedStr, forKey: Self.stateStorageKey)
+        }
+    }
+
+    private func handleBackgroundTaskAction(actionId: String, info: [AnyHashable: Any]) {
+        guard let todoId = info["todoId"] as? String, !todoId.isEmpty else { return }
+        let notifId = info["notificationId"] as? Int ?? 0
+        let taskTitle = info["taskTitle"] as? String ?? "Task Reminder"
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000.0)
+
+        if actionId == Self.markDoneActionId {
+            cancelTaskReminder(notificationId: notifId)
+            mutatePersistedTask(todoId: todoId) { item in
+                item["completed"] = true
+                item["completedAt"] = nowMs
+                item["updatedAt"] = nowMs
+            }
+            postTaskActionEvent(["actionId": actionId, "taskId": todoId, "notificationId": notifId, "snoozedUntilMs": 0])
+            return
+        }
+
+        if actionId == Self.snooze15mActionId {
+            dismissTaskNotification(notificationId: notifId)
+            let snoozedDate = Date().addingTimeInterval(15 * 60)
+            let snoozedMs = snoozedDate.timeIntervalSince1970 * 1000.0
+            let isoFormatter = ISO8601DateFormatter()
+            isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let isoStr = isoFormatter.string(from: snoozedDate)
+
+            let dueFormatter = DateFormatter()
+            dueFormatter.locale = Locale(identifier: "en_US_POSIX")
+            dueFormatter.dateFormat = "yyyy-MM-dd"
+            let dueStr = dueFormatter.string(from: snoozedDate)
+
+            mutatePersistedTask(todoId: todoId) { item in
+                item["dueDate"] = isoStr
+                item["due"] = dueStr
+                item["hasReminder"] = true
+                item["completed"] = false
+                item["completedAt"] = NSNull()
+                if notifId > 0 {
+                    item["notificationId"] = notifId
+                }
+                item["updatedAt"] = nowMs
+            }
+
+            if notifId > 0 {
+                scheduleTaskReminder(notificationId: notifId, taskId: todoId, title: taskTitle, triggerAtMs: snoozedMs)
+            }
+            postTaskActionEvent([
+                "actionId": actionId,
+                "taskId": todoId,
+                "notificationId": notifId,
+                "snoozedUntilMs": Int64(snoozedMs)
+            ])
+        }
+    }
+
+    private func postTaskActionEvent(_ payload: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else {
+            return
+        }
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .coldStartTaskAction, object: json)
+        }
+    }
+
     func showCustomNotification(title: String, body: String, task: String, durationMin: Int) {
         let content = UNMutableNotificationContent()
         content.title = title
@@ -175,13 +356,27 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate {
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         let info = response.notification.request.content.userInfo
-        var payload: [String: Any] = ["openPomodoro": true]
-        if let task = info["task"] as? String, !task.isEmpty {
-            payload["task"] = task
-            payload["durationMin"] = info["durationMin"] as? Int ?? 25
-            payload["autoStart"] = (response.actionIdentifier == Self.startNowActionId)
-            if let rid = info["reminderId"] as? String {
-                payload["reminderId"] = rid
+        if response.actionIdentifier == Self.markDoneActionId || response.actionIdentifier == Self.snooze15mActionId {
+            handleBackgroundTaskAction(actionId: response.actionIdentifier, info: info)
+            completionHandler()
+            return
+        }
+
+        var payload: [String: Any]
+        if let openTodos = info["openTodos"] as? Bool, openTodos {
+            payload = ["openTodos": true]
+            if let todoId = info["todoId"] as? String, !todoId.isEmpty {
+                payload["todoId"] = todoId
+            }
+        } else {
+            payload = ["openPomodoro": true]
+            if let task = info["task"] as? String, !task.isEmpty {
+                payload["task"] = task
+                payload["durationMin"] = info["durationMin"] as? Int ?? 25
+                payload["autoStart"] = (response.actionIdentifier == Self.startNowActionId)
+                if let rid = info["reminderId"] as? String {
+                    payload["reminderId"] = rid
+                }
             }
         }
 

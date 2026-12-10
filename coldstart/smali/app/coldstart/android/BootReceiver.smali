@@ -51,14 +51,27 @@
     const-string v1, "reminders"
     const-string v2, ""
     invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-    move-result-object v0
+    move-result-object v1
 
-    if-eqz v0, :cond_ret
-    invoke-virtual {v0}, Ljava/lang/String;->length()I
-    move-result v1
-    if-lez v1, :cond_ret
+    if-eqz v1, :check_task_reminders
+    invoke-virtual {v1}, Ljava/lang/String;->length()I
+    move-result v2
+    if-lez v2, :check_task_reminders
 
-    invoke-static {p1, v0}, Lapp/coldstart/android/ReminderScheduler;->scheduleAll(Landroid/content/Context;Ljava/lang/String;)V
+    invoke-static {p1, v1}, Lapp/coldstart/android/ReminderScheduler;->scheduleAll(Landroid/content/Context;Ljava/lang/String;)V
+
+    :check_task_reminders
+    const-string v1, "task_reminders"
+    const-string v2, ""
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+
+    if-eqz v1, :cond_ret
+    invoke-virtual {v1}, Ljava/lang/String;->length()I
+    move-result v2
+    if-lez v2, :cond_ret
+
+    invoke-static {p1, v1}, Lapp/coldstart/android/ReminderScheduler;->scheduleTaskReminders(Landroid/content/Context;Ljava/lang/String;)V
 
     :cond_ret
     return-void

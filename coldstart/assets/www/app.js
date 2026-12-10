@@ -67,6 +67,74 @@
       .replace(/'/g, "&#39;");
   }
 
+  /* -------------------- Smart Task Parser & Reminder Helpers -------------------- */
+  function computeTodoNotificationId(taskId) {
+    if (window.ColdStartTaskParser && typeof window.ColdStartTaskParser.computeNotificationId === "function") {
+      return window.ColdStartTaskParser.computeNotificationId(taskId);
+    }
+    const str = String(taskId || "");
+    let hash = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      hash ^= str.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return 200000 + ((hash >>> 0) % 1999800000);
+  }
+
+  function parseSmartTaskSafe(rawText, now = new Date()) {
+    if (window.ColdStartTaskParser && typeof window.ColdStartTaskParser.parseSmartTask === "function") {
+      return window.ColdStartTaskParser.parseSmartTask(rawText, now);
+    }
+    const trimmed = String(rawText || "").trim();
+    return {
+      rawInput: String(rawText || ""),
+      cleanTitle: trimmed,
+      dueDate: null,
+      hasExplicitTime: false,
+      tags: [],
+      priority: false,
+      tokens: []
+    };
+  }
+
+  function formatTodoSchedule(dateObj, hasExplicitTime, now = new Date()) {
+    if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return "";
+    if (window.ColdStartTaskParser && typeof window.ColdStartTaskParser.formatScheduledDateTime === "function") {
+      return window.ColdStartTaskParser.formatScheduledDateTime(dateObj, Boolean(hasExplicitTime), now);
+    }
+    const base = formatPrettyDate(dateKey(dateObj));
+    if (!hasExplicitTime) return base;
+    return `${base} · ${dateObj.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  }
+
+  function renderHighlightedInputHtml(rawText, tokens) {
+    const text = String(rawText || "");
+    if (!text) return "";
+    if (!Array.isArray(tokens) || tokens.length === 0) {
+      return esc(text);
+    }
+    let out = "";
+    let cursor = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!tok || tok.start < cursor || tok.end <= tok.start || tok.end > text.length) continue;
+      if (tok.start > cursor) {
+        out += esc(text.slice(cursor, tok.start));
+      }
+      const cls = tok.type === "priority"
+        ? "smart-tok smart-tok--priority"
+        : tok.type === "tag"
+          ? "smart-tok smart-tok--tag"
+          : "smart-tok";
+      out += `<mark class="${cls}">${esc(text.slice(tok.start, tok.end))}</mark>`;
+      cursor = tok.end;
+    }
+    if (cursor < text.length) {
+      out += esc(text.slice(cursor));
+    }
+    return out;
+  }
+
   /* -------------------- Sound Chime (Offline Web Audio + iOS Unlock) -------------------- */
   function getSharedAudioCtx() {
     try {
@@ -234,17 +302,44 @@
       ? base.todos
           .filter(t => t && typeof t === "object" && t.id)
           .map(t => {
+            const id = clampStr(t.id, 64);
             const createdAt = toEpochMs(t.createdAt, fallbackTs);
             const completedAt = typeof t.completedAt === "number" && Number.isFinite(t.completedAt) ? t.completedAt : null;
             const deletedAt = typeof t.deletedAt === "number" && Number.isFinite(t.deletedAt) ? t.deletedAt : null;
             const derivedTs = deletedAt ?? completedAt ?? createdAt;
+            const dueDateMs = typeof t.dueDate === "string" && t.dueDate ? Date.parse(t.dueDate) : NaN;
+            const dueDate = Number.isFinite(dueDateMs) ? new Date(dueDateMs).toISOString() : null;
+            const hasReminder = Boolean(t.hasReminder && dueDate);
+            const notificationId =
+              Number.isInteger(t.notificationId) && t.notificationId > 0
+                ? t.notificationId
+                : hasReminder
+                  ? computeTodoNotificationId(id)
+                  : null;
+            const tags = Array.isArray(t.tags)
+              ? Array.from(
+                  new Set(
+                    t.tags
+                      .map(tag => clampStr(String(tag || "").trim().toLowerCase(), 32))
+                      .filter(Boolean)
+                  )
+                ).slice(0, 12)
+              : [];
+            let due = clampStr(t.due || "", 32);
+            if (!due && dueDate) {
+              due = dateKey(new Date(dueDateMs));
+            }
             return {
-              id: clampStr(t.id, 64),
+              id,
               text: clampStr(t.text || "", 500),
               completed: Boolean(t.completed),
               completedAt,
               starred: Boolean(t.starred),
-              due: clampStr(t.due || "", 32),
+              due,
+              dueDate,
+              hasReminder,
+              notificationId,
+              tags,
               createdAt,
               updatedAt: toEpochMs(t.updatedAt, derivedTs),
               deletedAt
@@ -503,6 +598,10 @@
           completedAt: null,
           starred: true,
           due: today,
+          dueDate: null,
+          hasReminder: false,
+          notificationId: null,
+          tags: [],
           createdAt: now,
           updatedAt: now,
           deletedAt: null
@@ -514,6 +613,10 @@
           completedAt: null,
           starred: false,
           due: "",
+          dueDate: null,
+          hasReminder: false,
+          notificationId: null,
+          tags: [],
           createdAt: now - 1000,
           updatedAt: now - 1000,
           deletedAt: null
@@ -577,6 +680,79 @@
     );
   }
 
+  function ensureTaskNotificationPermission() {
+    if (window.ColdStartNotifications && typeof window.ColdStartNotifications.ensurePermissions === "function") {
+      return window.ColdStartNotifications.ensurePermissions();
+    }
+    return Promise.resolve("unsupported");
+  }
+
+  function cancelTodoNotification(task) {
+    if (!task) return;
+    if (window.ColdStartNotifications && typeof window.ColdStartNotifications.cancelTaskReminder === "function") {
+      window.ColdStartNotifications.cancelTaskReminder(task.id, task.notificationId);
+    }
+  }
+
+  function syncTaskReminders() {
+    if (window.ColdStartNotifications && typeof window.ColdStartNotifications.syncAllTaskReminders === "function") {
+      window.ColdStartNotifications.syncAllTaskReminders(state.todos || []);
+    }
+  }
+
+  function markTaskDoneFromNotification(taskId) {
+    const t = (state.todos || []).find(x => x.id === taskId && !x.deletedAt);
+    if (!t) return null;
+    const now = Date.now();
+    t.completed = true;
+    t.completedAt = now;
+    t.updatedAt = now;
+    cancelTodoNotification(t);
+    saveState();
+    if (!renderTodosList()) handleSyncedStateMerge();
+    return t;
+  }
+
+  function snoozeTaskFromNotification(taskId, snoozedDate) {
+    const t = (state.todos || []).find(x => x.id === taskId && !x.deletedAt);
+    if (!t || !(snoozedDate instanceof Date) || Number.isNaN(snoozedDate.getTime())) return null;
+    const patch = window.ColdStartNotifications && typeof window.ColdStartNotifications.buildSnoozedTaskPatch === "function"
+      ? window.ColdStartNotifications.buildSnoozedTaskPatch(t.id, snoozedDate)
+      : {
+          due: dateKey(snoozedDate),
+          dueDate: snoozedDate.toISOString(),
+          hasReminder: true,
+          completed: false,
+          completedAt: null,
+          notificationId: computeTodoNotificationId(t.id),
+          updatedAt: Date.now()
+        };
+    Object.assign(t, patch);
+    saveState();
+    if (!renderTodosList()) handleSyncedStateMerge();
+    return t;
+  }
+
+  function syncStateFromNativeStorage() {
+    try {
+      if (!window.ColdStartBridge || typeof window.ColdStartBridge.load !== "function") return;
+      const raw = window.ColdStartBridge.load() || "";
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!isFullStateObject(parsed)) return;
+      const prevJson = JSON.stringify(state);
+      const merged = mergeStates(state, parsed);
+      const nextJson = JSON.stringify(merged);
+      if (nextJson === prevJson) return;
+      state = merged;
+      try { localStorage.setItem(STORAGE_KEY, nextJson); } catch (_) {}
+      if (window.ColdStartCloud && typeof window.ColdStartCloud.queueSync === "function") {
+        window.ColdStartCloud.queueSync();
+      }
+      handleSyncedStateMerge();
+    } catch (_) {}
+  }
+
   function syncNativeReminders() {
     try {
       if (window.ColdStartBridge && typeof window.ColdStartBridge.syncReminders === "function") {
@@ -599,6 +775,7 @@
         window.ColdStartBridge.syncReminders(JSON.stringify(list));
       }
     } catch (_) {}
+    syncTaskReminders();
   }
 
   function saveState(modifiedEntity = null, options = {}) {
@@ -657,6 +834,14 @@
   let selectedJournalDate = dateKey();
   let selectedScoreDay = dateKey();
   let showCompletedTodos = false;
+  const todoDraft = {
+    text: "",
+    due: "",
+    starred: false,
+    ignoreParsedSchedule: false,
+    ignoredScheduleKey: ""
+  };
+  let pendingSyncRender = false;
   let toastTimer = null;
 
   // Routine Player State
@@ -809,11 +994,54 @@
     });
   }
 
+  function isEditableElement(el) {
+    if (!el || el === document.body) return false;
+    if (el.isContentEditable) return true;
+    const tag = el.tagName;
+    if (tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (tag === "INPUT") {
+      const type = String(el.type || "text").toLowerCase();
+      return !["button", "submit", "reset", "checkbox", "radio", "hidden"].includes(type);
+    }
+    return false;
+  }
+
+  function hasFocusedMainInput(container = document.getElementById("main-content")) {
+    const active = document.activeElement;
+    return Boolean(container && active && container.contains(active) && isEditableElement(active));
+  }
+
+  function handleSyncedStateMerge() {
+    if (currentTab === "todos") {
+      const listContainer = document.getElementById("todo-list-container");
+      if (listContainer) {
+        if (hasFocusedMainInput(listContainer)) {
+          pendingSyncRender = true;
+          return;
+        }
+        renderTodosList();
+        return;
+      }
+    }
+    if (hasFocusedMainInput()) {
+      pendingSyncRender = true;
+      return;
+    }
+    render();
+  }
+
   function render() {
+    pendingSyncRender = false;
     updateHeader();
     const root = document.getElementById("main-content");
     if (currentTab === "today") root.innerHTML = renderTodayTab();
-    else if (currentTab === "todos") root.innerHTML = renderTodosTab();
+    else if (currentTab === "todos") {
+      if (root.querySelector("#todo-add-form") && root.querySelector("#todo-list-container")) {
+        renderTodosList();
+        return;
+      }
+      root.innerHTML = renderTodosTab();
+    }
     else if (currentTab === "routines") root.innerHTML = renderRoutinesTab();
     else if (currentTab === "journal") root.innerHTML = renderJournalTab();
     else if (currentTab === "score") root.innerHTML = renderScoreTab();
@@ -998,8 +1226,32 @@
   }
 
   /* -------------------- TAB 2: TO-DOS -------------------- */
-  function renderTodosTab() {
+  function formatTodoMeta(t, today, nowMs) {
+    const hasIso = Boolean(t.dueDate && Number.isFinite(Date.parse(t.dueDate)));
+    if (hasIso) {
+      const dt = new Date(Date.parse(t.dueDate));
+      const overdue = !t.completed && (t.hasReminder ? dt.getTime() < nowMs : dateKey(dt) < today);
+      const label = formatTodoSchedule(dt, Boolean(t.hasReminder));
+      return {
+        text: label,
+        overdue,
+        isReminder: Boolean(t.hasReminder)
+      };
+    }
+    if (t.due) {
+      const overdue = !t.completed && t.due < today;
+      return {
+        text: formatPrettyDate(t.due),
+        overdue,
+        isReminder: false
+      };
+    }
+    return null;
+  }
+
+  function renderTodosListHtml() {
     const today = dateKey();
+    const nowMs = Date.now();
     const todos = activeTodos();
     const open = todos
       .filter(t => !t.completed)
@@ -1009,13 +1261,25 @@
       .sort((a, b) => (b.completedAt || b.createdAt) - (a.completedAt || a.createdAt));
 
     const renderItem = t => {
-      const overdue = !t.completed && t.due && t.due < today;
+      const meta = formatTodoMeta(t, today, nowMs);
+      const tagsHtml = Array.isArray(t.tags) && t.tags.length > 0
+        ? `<div class="todo-tags">${t.tags
+            .map(tag => `<span class="todo-tag ${tag.startsWith("!") ? "todo-tag--priority" : ""}">${esc(tag)}</span>`)
+            .join("")}</div>`
+        : "";
+      const dueHtml = meta
+        ? `<div class="todo-due ${meta.overdue ? "overdue" : ""} ${meta.isReminder ? "has-reminder" : ""}">
+            ${meta.isReminder ? `<span class="todo-bell-icon" aria-hidden="true">🔔</span>` : ""}
+            <span>${meta.overdue ? "Overdue · " : meta.isReminder ? "" : "Due · "}${esc(meta.text)}</span>
+          </div>`
+        : "";
+
       return `
-        <div class="todo-item ${t.completed ? "completed" : ""}">
+        <div class="todo-item ${t.completed ? "completed" : ""}" data-todo-id="${esc(t.id)}">
           <button type="button" class="todo-check" data-action="toggle-todo" data-id="${esc(t.id)}" aria-label="Toggle to-do">✓</button>
-          <div class="todo-body" data-action="edit-todo" data-id="${esc(t.id)}">
+          <div class="todo-body" data-action="edit-todo" data-id="${esc(t.id)}" role="button" tabindex="0">
             <div class="todo-text">${esc(t.text)}</div>
-            ${t.due ? `<div class="todo-due ${overdue ? "overdue" : ""}">${overdue ? "Overdue · " : "Due · "}${esc(formatPrettyDate(t.due))}</div>` : ""}
+            ${dueHtml || tagsHtml ? `<div class="todo-meta-row">${dueHtml}${tagsHtml}</div>` : ""}
           </div>
           <button type="button" class="star-btn ${t.starred ? "starred" : ""}" data-action="star-todo" data-id="${esc(t.id)}" aria-label="Star to-do">
             ${t.starred ? "★" : "☆"}
@@ -1025,17 +1289,6 @@
     };
 
     return `
-      <form id="todo-add-form" class="card" style="padding:13px">
-        <div class="todo-add-bar">
-          <input id="todo-input" class="input" type="text" placeholder="Add a to-do..." autocomplete="off" />
-          <button type="submit" class="btn-gold">Add</button>
-        </div>
-        <div class="todo-options-row" style="margin-bottom:0">
-          <input id="todo-due-input" class="input" type="date" style="height:34px;font-size:12px;flex:1" />
-          <button type="button" id="todo-star-toggle" class="btn-ghost btn-sm" data-starred="0">☆ Priority</button>
-        </div>
-      </form>
-
       <div class="section-head">
         <h3 class="section-title">Open (${open.length})</h3>
       </div>
@@ -1052,6 +1305,100 @@
         </div>
         ${showCompletedTodos ? done.map(renderItem).join("") : ""}
       ` : ""}
+    `;
+  }
+
+  function renderTodosList() {
+    const container = document.getElementById("todo-list-container");
+    if (!container) return false;
+    container.innerHTML = renderTodosListHtml();
+    bindTodoListEvents(container);
+    return true;
+  }
+
+  function getSmartScheduleKey(parsed) {
+    if (!parsed || !parsed.dueDate) return "";
+    return `${parsed.dueDate.getTime()}|${parsed.hasExplicitTime ? "1" : "0"}`;
+  }
+
+  function renderSmartPreviewHtml(parsed, ignoreSchedule) {
+    if (!parsed) return "";
+    const hasSchedule = Boolean(parsed.dueDate && !ignoreSchedule);
+    const hasTags = Array.isArray(parsed.tags) && parsed.tags.length > 0;
+    if (!hasSchedule && !hasTags) return "";
+
+    const displayTitle = parsed.cleanTitle || parsed.rawInput.trim();
+    const scheduleLabel = hasSchedule ? formatTodoSchedule(parsed.dueDate, parsed.hasExplicitTime) : "";
+    const tagsHtml = hasTags
+      ? parsed.tags
+          .map(tag => `<span class="smart-preview-tag ${tag.startsWith("!") ? "is-priority" : ""}">${esc(tag)}</span>`)
+          .join("")
+      : "";
+
+    return `
+      <div class="smart-preview-main">
+        <div class="smart-preview-title-row">
+          <span class="smart-preview-label">Task</span>
+          <span class="smart-preview-title">${esc(displayTitle || "Untitled task")}</span>
+        </div>
+        <div class="smart-preview-chips">
+          ${hasSchedule ? `
+            <span class="smart-preview-pill ${parsed.hasExplicitTime ? "is-reminder" : ""}">
+              <span aria-hidden="true">${parsed.hasExplicitTime ? "🔔" : "📅"}</span>
+              <span>${esc(scheduleLabel)}</span>
+            </span>
+          ` : ""}
+          ${tagsHtml}
+        </div>
+      </div>
+      ${hasSchedule ? `
+        <button type="button" class="smart-preview-clear" data-action="clear-smart-reminder" title="Clear detected reminder" aria-label="Clear detected reminder">
+          Clear ✕
+        </button>
+      ` : ""}
+    `;
+  }
+
+  function renderTodosTab() {
+    const initialParsed = parseSmartTaskSafe(todoDraft.text);
+    const scheduleKey = getSmartScheduleKey(initialParsed);
+    const ignoreSchedule = Boolean(todoDraft.ignoreParsedSchedule && scheduleKey && scheduleKey === todoDraft.ignoredScheduleKey);
+    const activeTokens = ignoreSchedule
+      ? initialParsed.tokens.filter(tok => tok.type === "tag" || tok.type === "priority")
+      : initialParsed.tokens;
+    const backdropHtml = renderHighlightedInputHtml(todoDraft.text, activeTokens);
+    const previewHtml = renderSmartPreviewHtml(initialParsed, ignoreSchedule);
+
+    return `
+      <form id="todo-add-form" class="card" style="padding:13px">
+        <div class="todo-add-bar">
+          <div class="smart-input-wrap">
+            <div id="todo-input-backdrop" class="smart-input-backdrop" aria-hidden="true">${backdropHtml}</div>
+            <input
+              id="todo-input"
+              class="smart-input-field"
+              type="text"
+              placeholder="Add task… e.g. class 8pm #chem"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              value="${esc(todoDraft.text)}"
+            />
+          </div>
+          <button type="submit" class="btn-gold">Add</button>
+        </div>
+        <div id="smart-preview-bar" class="smart-preview-bar ${previewHtml ? "" : "hidden"}" aria-live="polite">
+          ${previewHtml}
+        </div>
+        <div class="todo-options-row" style="margin-bottom:0">
+          <input id="todo-due-input" class="input" type="date" style="height:34px;font-size:12px;flex:1" value="${esc(todoDraft.due)}" />
+          <button type="button" id="todo-star-toggle" class="btn-ghost btn-sm" data-starred="${todoDraft.starred ? "1" : "0"}" style="${todoDraft.starred ? "color:var(--gold)" : ""}">${todoDraft.starred ? "★ Priority" : "☆ Priority"}</button>
+        </div>
+      </form>
+
+      <div id="todo-list-container">
+        ${renderTodosListHtml()}
+      </div>
     `;
   }
 
@@ -2630,92 +2977,177 @@
     // To-Dos
     const todoForm = main.querySelector("#todo-add-form");
     if (todoForm) {
+      const input = main.querySelector("#todo-input");
+      const backdrop = main.querySelector("#todo-input-backdrop");
+      const previewBar = main.querySelector("#smart-preview-bar");
+      const dueInput = main.querySelector("#todo-due-input");
       const starBtn = main.querySelector("#todo-star-toggle");
-      starBtn.addEventListener("click", () => {
-        const on = starBtn.dataset.starred === "1";
-        starBtn.dataset.starred = on ? "0" : "1";
-        starBtn.textContent = on ? "☆ Priority" : "★ Priority";
-        starBtn.style.color = on ? "" : "var(--gold)";
-      });
+
+      const syncStarBtnUI = () => {
+        if (!starBtn) return;
+        starBtn.dataset.starred = todoDraft.starred ? "1" : "0";
+        starBtn.textContent = todoDraft.starred ? "★ Priority" : "☆ Priority";
+        starBtn.style.color = todoDraft.starred ? "var(--gold)" : "";
+      };
+
+      const syncBackdropScroll = () => {
+        if (!input || !backdrop) return;
+        backdrop.scrollLeft = input.scrollLeft;
+      };
+
+      const updateSmartUI = () => {
+        const rawText = input ? input.value : todoDraft.text;
+        const parsed = parseSmartTaskSafe(rawText);
+        const scheduleKey = getSmartScheduleKey(parsed);
+
+        // If the user changed the schedule tokens or cleared text, re-enable smart schedule detection
+        if (!scheduleKey || scheduleKey !== todoDraft.ignoredScheduleKey) {
+          todoDraft.ignoreParsedSchedule = false;
+          todoDraft.ignoredScheduleKey = "";
+        }
+
+        const ignoreSchedule = Boolean(todoDraft.ignoreParsedSchedule);
+        const activeTokens = ignoreSchedule
+          ? parsed.tokens.filter(tok => tok.type === "tag" || tok.type === "priority")
+          : parsed.tokens;
+
+        if (backdrop) {
+          backdrop.innerHTML = renderHighlightedInputHtml(rawText, activeTokens);
+          syncBackdropScroll();
+          requestAnimationFrame(syncBackdropScroll);
+        }
+
+        if (previewBar) {
+          const html = renderSmartPreviewHtml(parsed, ignoreSchedule);
+          previewBar.innerHTML = html;
+          previewBar.classList.toggle("hidden", !html);
+          const clearBtn = previewBar.querySelector("[data-action='clear-smart-reminder']");
+          if (clearBtn) {
+            clearBtn.addEventListener("click", () => {
+              todoDraft.ignoreParsedSchedule = true;
+              todoDraft.ignoredScheduleKey = scheduleKey;
+              updateSmartUI();
+              if (input) input.focus();
+            });
+          }
+        }
+      };
+
+      if (input) {
+        input.addEventListener("input", () => {
+          todoDraft.text = input.value;
+          updateSmartUI();
+        });
+        input.addEventListener("scroll", syncBackdropScroll, { passive: true });
+        input.addEventListener("keyup", syncBackdropScroll, { passive: true });
+        input.addEventListener("click", syncBackdropScroll, { passive: true });
+        input.addEventListener("select", syncBackdropScroll, { passive: true });
+        input.addEventListener("focus", () => {
+          syncBackdropScroll();
+          requestAnimationFrame(syncBackdropScroll);
+        });
+        updateSmartUI();
+      }
+      if (dueInput) {
+        const onDueChange = () => {
+          todoDraft.due = dueInput.value || "";
+        };
+        dueInput.addEventListener("input", onDueChange);
+        dueInput.addEventListener("change", onDueChange);
+      }
+      if (starBtn) {
+        starBtn.addEventListener("click", () => {
+          todoDraft.starred = !todoDraft.starred;
+          syncStarBtnUI();
+        });
+      }
       todoForm.addEventListener("submit", e => {
         e.preventDefault();
-        const input = main.querySelector("#todo-input");
-        const text = input.value.trim();
-        if (!text) return;
-        const due = main.querySelector("#todo-due-input").value || "";
-        const starred = starBtn.dataset.starred === "1";
-        const now = Date.now();
+        const rawText = (input ? input.value : todoDraft.text).trim();
+        if (!rawText) return;
+
+        const nowDate = new Date();
+        const parsed = parseSmartTaskSafe(rawText, nowDate);
+        const scheduleKey = getSmartScheduleKey(parsed);
+        const ignoreSchedule = Boolean(todoDraft.ignoreParsedSchedule && scheduleKey && scheduleKey === todoDraft.ignoredScheduleKey);
+
+        const manualDue = (dueInput ? dueInput.value : todoDraft.due) || "";
+        const useParsedSchedule = Boolean(!ignoreSchedule && parsed.dueDate);
+
+        let due = manualDue;
+        let dueDateIso = null;
+        let hasReminder = false;
+
+        if (useParsedSchedule && parsed.dueDate) {
+          dueDateIso = parsed.dueDate.toISOString();
+          due = dateKey(parsed.dueDate);
+          hasReminder = Boolean(parsed.hasExplicitTime && parsed.dueDate.getTime() > nowDate.getTime());
+        } else if (manualDue) {
+          due = manualDue;
+        }
+
+        let finalTitle = rawText;
+        if (!ignoreSchedule) {
+          finalTitle = parsed.cleanTitle || rawText;
+        } else if (parsed.tags.length > 0) {
+          // Only strip #tag/!priority tokens when the user explicitly cleared the detected schedule
+          let stripped = rawText;
+          const tagTokens = parsed.tokens
+            .filter(tok => tok.type === "tag" || tok.type === "priority")
+            .sort((a, b) => b.start - a.start);
+          for (const tok of tagTokens) {
+            stripped = stripped.slice(0, tok.start) + " " + stripped.slice(tok.end);
+          }
+          finalTitle = stripped.replace(/\s+/g, " ").trim() || rawText;
+        }
+
+        const id = uid("td");
+        const notificationId = hasReminder ? computeTodoNotificationId(id) : null;
+        const starred = Boolean(todoDraft.starred || parsed.priority);
+        const now = nowDate.getTime();
+
         state.todos.unshift({
-          id: uid("td"),
-          text,
+          id,
+          text: finalTitle,
           completed: false,
           completedAt: null,
           starred,
           due,
+          dueDate: dueDateIso,
+          hasReminder,
+          notificationId,
+          tags: Array.isArray(parsed.tags) ? parsed.tags : [],
           createdAt: now,
           updatedAt: now,
           deletedAt: null
         });
+
+        todoDraft.text = "";
+        todoDraft.due = "";
+        todoDraft.starred = false;
+        todoDraft.ignoreParsedSchedule = false;
+        todoDraft.ignoredScheduleKey = "";
+        if (input) input.value = "";
+        if (dueInput) dueInput.value = "";
+        syncStarBtnUI();
+        updateSmartUI();
+
+        if (hasReminder) {
+          ensureTaskNotificationPermission();
+        }
+
         saveState();
-        render();
-      });
-    }
-    main.querySelectorAll("[data-action='toggle-todo']").forEach(el => {
-      el.addEventListener("click", () => {
-        const t = state.todos.find(x => x.id === el.dataset.id && !x.deletedAt);
-        if (!t) return;
-        const now = Date.now();
-        t.completed = !t.completed;
-        t.completedAt = t.completed ? now : null;
-        t.updatedAt = now;
-        saveState();
-        render();
-      });
-    });
-    main.querySelectorAll("[data-action='star-todo']").forEach(el => {
-      el.addEventListener("click", () => {
-        const t = state.todos.find(x => x.id === el.dataset.id && !x.deletedAt);
-        if (!t) return;
-        t.starred = !t.starred;
-        saveState(t);
-        render();
-      });
-    });
-    main.querySelectorAll("[data-action='delete-todo']").forEach(el => {
-      el.addEventListener("click", () => {
-        const t = state.todos.find(x => x.id === el.dataset.id && !x.deletedAt);
-        if (!t) return;
-        const now = Date.now();
-        t.deletedAt = now;
-        t.updatedAt = now;
-        saveState();
-        render();
-      });
-    });
-    main.querySelectorAll("[data-action='toggle-done-todos']").forEach(el => {
-      el.addEventListener("click", () => {
-        showCompletedTodos = !showCompletedTodos;
-        render();
-      });
-    });
-    main.querySelectorAll("[data-action='clear-done-todos']").forEach(el => {
-      el.addEventListener("click", () => {
-        const now = Date.now();
-        let changed = false;
-        state.todos.forEach(t => {
-          if (!t.deletedAt && t.completed) {
-            t.deletedAt = now;
-            t.updatedAt = now;
-            changed = true;
-          }
-        });
-        if (changed) {
-          saveState();
-          render();
-          showToast("Completed to-dos cleared");
+        if (!renderTodosList()) render();
+
+        if (hasReminder && parsed.dueDate) {
+          showToast(`🔔 Reminder set · ${formatTodoSchedule(parsed.dueDate, true, nowDate)}`);
         }
       });
-    });
+    }
+    const todoListContainer = main.querySelector("#todo-list-container");
+    if (todoListContainer) {
+      bindTodoListEvents(todoListContainer);
+    }
 
     // Routines & Pomodoro
     main.querySelectorAll("[data-action='set-routines-subtab']").forEach(el => {
@@ -2777,6 +3209,212 @@
     });
   }
 
+  function openTodoModal(todoId) {
+    const t = state.todos.find(x => x.id === todoId && !x.deletedAt);
+    if (!t) return;
+
+    const existingDt = t.dueDate && Number.isFinite(Date.parse(t.dueDate)) ? new Date(Date.parse(t.dueDate)) : null;
+    const dueVal = t.due || (existingDt ? dateKey(existingDt) : "");
+    const timeVal = existingDt && t.hasReminder
+      ? `${String(existingDt.getHours()).padStart(2, "0")}:${String(existingDt.getMinutes()).padStart(2, "0")}`
+      : "";
+    const tagsVal = Array.isArray(t.tags) ? t.tags.join(" ") : "";
+
+    openModal(`
+      <div class="modal-head">
+        <h3 class="modal-title">Edit To-Do</h3>
+        <button type="button" class="icon-btn" data-action="close-modal">✕</button>
+      </div>
+      <form id="todo-edit-form">
+        <div class="field">
+          <label for="te-text">Task</label>
+          <input id="te-text" class="input" type="text" required maxlength="300" value="${esc(t.text)}" />
+        </div>
+        <div class="todo-modal-grid">
+          <div class="field">
+            <label for="te-due">Date</label>
+            <input id="te-due" class="input" type="date" value="${esc(dueVal)}" />
+          </div>
+          <div class="field">
+            <label for="te-time">Reminder Time</label>
+            <input id="te-time" class="input" type="time" value="${esc(timeVal)}" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="te-tags">Tags (space-separated, e.g. #chem !urgent)</label>
+          <input id="te-tags" class="input" type="text" placeholder="#chem #school" value="${esc(tagsVal)}" />
+        </div>
+        <label class="todo-modal-toggle">
+          <input id="te-starred" type="checkbox" ${t.starred ? "checked" : ""} />
+          <span>★ High priority</span>
+        </label>
+        <div class="modal-actions" style="display:flex;gap:8px;margin-top:14px">
+          <button type="button" class="btn-danger btn-sm" id="te-delete">Delete</button>
+          <div style="flex:1"></div>
+          <button type="button" class="btn-ghost btn-sm" data-action="close-modal">Cancel</button>
+          <button type="submit" class="btn-gold btn-sm">Save</button>
+        </div>
+      </form>
+    `);
+
+    const form = document.getElementById("todo-edit-form");
+    const delBtn = document.getElementById("te-delete");
+    if (delBtn) {
+      delBtn.addEventListener("click", () => {
+        const now = Date.now();
+        t.deletedAt = now;
+        t.updatedAt = now;
+        cancelTodoNotification(t);
+        saveState();
+        closeModal();
+        if (!renderTodosList()) render();
+        showToast("To-do deleted");
+      });
+    }
+    if (form) {
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const nextText = (document.getElementById("te-text")?.value || "").trim();
+        if (!nextText) return;
+        const nextDue = (document.getElementById("te-due")?.value || "").trim();
+        const nextTime = (document.getElementById("te-time")?.value || "").trim();
+        const nextTagsRaw = (document.getElementById("te-tags")?.value || "").trim();
+        const nextStarred = Boolean(document.getElementById("te-starred")?.checked);
+
+        const nextTags = nextTagsRaw
+          ? Array.from(
+              new Set(
+                nextTagsRaw
+                  .split(/\s+/)
+                  .map(s => s.trim().toLowerCase())
+                  .filter(Boolean)
+                  .map(s => (s.startsWith("#") || s.startsWith("!") ? s : `#${s}`))
+              )
+            ).slice(0, 12)
+          : [];
+
+        let nextDueDateIso = null;
+        let nextHasReminder = false;
+        let finalDue = nextDue;
+
+        if (nextTime) {
+          const [hh, mm] = nextTime.split(":").map(Number);
+          const baseKey = nextDue || dateKey();
+          const [y, m, d] = baseKey.split("-").map(Number);
+          if (Number.isFinite(hh) && Number.isFinite(mm) && Number.isFinite(y)) {
+            const dt = new Date(y, m - 1, d, hh, mm, 0, 0);
+            if (!nextDue && dt.getTime() <= Date.now()) {
+              dt.setDate(dt.getDate() + 1);
+            }
+            nextDueDateIso = dt.toISOString();
+            finalDue = dateKey(dt);
+            nextHasReminder = true;
+          }
+        } else if (nextDue) {
+          const [y, m, d] = nextDue.split("-").map(Number);
+          if (Number.isFinite(y)) {
+            nextDueDateIso = new Date(y, m - 1, d, 0, 0, 0, 0).toISOString();
+          }
+        }
+
+        const prevNotifId = t.notificationId;
+        t.text = nextText;
+        t.due = finalDue;
+        t.dueDate = nextDueDateIso;
+        t.hasReminder = nextHasReminder;
+        t.notificationId = nextHasReminder ? (prevNotifId || computeTodoNotificationId(t.id)) : null;
+        t.tags = nextTags;
+        t.starred = nextStarred;
+        t.updatedAt = Date.now();
+
+        if (!nextHasReminder && prevNotifId) {
+          cancelTodoNotification({ id: t.id, notificationId: prevNotifId });
+        } else if (nextHasReminder) {
+          ensureTaskNotificationPermission();
+        }
+
+        saveState();
+        closeModal();
+        if (!renderTodosList()) render();
+        showToast(nextHasReminder ? "Task & reminder updated ✓" : "To-do updated ✓");
+      });
+    }
+  }
+
+  function bindTodoListEvents(container) {
+    if (!container) return;
+    container.querySelectorAll("[data-action='edit-todo']").forEach(el => {
+      el.addEventListener("click", () => openTodoModal(el.dataset.id));
+      el.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openTodoModal(el.dataset.id);
+        }
+      });
+    });
+    container.querySelectorAll("[data-action='toggle-todo']").forEach(el => {
+      el.addEventListener("click", () => {
+        const t = state.todos.find(x => x.id === el.dataset.id && !x.deletedAt);
+        if (!t) return;
+        const now = Date.now();
+        t.completed = !t.completed;
+        t.completedAt = t.completed ? now : null;
+        t.updatedAt = now;
+        if (t.completed) {
+          cancelTodoNotification(t);
+        }
+        saveState();
+        if (!renderTodosList()) render();
+      });
+    });
+    container.querySelectorAll("[data-action='star-todo']").forEach(el => {
+      el.addEventListener("click", () => {
+        const t = state.todos.find(x => x.id === el.dataset.id && !x.deletedAt);
+        if (!t) return;
+        t.starred = !t.starred;
+        saveState(t);
+        if (!renderTodosList()) render();
+      });
+    });
+    container.querySelectorAll("[data-action='delete-todo']").forEach(el => {
+      el.addEventListener("click", () => {
+        const t = state.todos.find(x => x.id === el.dataset.id && !x.deletedAt);
+        if (!t) return;
+        const now = Date.now();
+        t.deletedAt = now;
+        t.updatedAt = now;
+        cancelTodoNotification(t);
+        saveState();
+        if (!renderTodosList()) render();
+      });
+    });
+    container.querySelectorAll("[data-action='toggle-done-todos']").forEach(el => {
+      el.addEventListener("click", () => {
+        showCompletedTodos = !showCompletedTodos;
+        if (!renderTodosList()) render();
+      });
+    });
+    container.querySelectorAll("[data-action='clear-done-todos']").forEach(el => {
+      el.addEventListener("click", () => {
+        const now = Date.now();
+        let changed = false;
+        state.todos.forEach(t => {
+          if (!t.deletedAt && t.completed) {
+            t.deletedAt = now;
+            t.updatedAt = now;
+            cancelTodoNotification(t);
+            changed = true;
+          }
+        });
+        if (changed) {
+          saveState();
+          if (!renderTodosList()) render();
+          showToast("Completed to-dos cleared");
+        }
+      });
+    });
+  }
+
   /* -------------------- Service Worker & Sync Exports -------------------- */
   function registerServiceWorker() {
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
@@ -2796,6 +3434,14 @@
   };
   window.openQuickStartGuide = openQuickStartGuide;
   window.openAuthScreen = openAuthScreen;
+  window.ColdStartApp = {
+    checkNativeLaunch: () => {
+      if (window.ColdStartPomodoro && typeof window.ColdStartPomodoro.checkNativeLaunch === "function") {
+        return window.ColdStartPomodoro.checkNativeLaunch();
+      }
+      return false;
+    }
+  };
 
   /* -------------------- Global Listeners & Boot -------------------- */
   document.querySelectorAll(".nav-item").forEach(btn => {
@@ -2812,6 +3458,54 @@
       if (window.ColdStartCloud?.isSignedIn()) openSettingsModal();
       else openAuthScreen("signin");
     });
+  }
+
+  let disposeNotifications = null;
+  if (window.ColdStartNotifications && typeof window.ColdStartNotifications.initialize === "function") {
+    window.ColdStartNotifications.initialize({
+      getTasks: () => state.todos || [],
+      markTaskDone: markTaskDoneFromNotification,
+      snoozeTask: snoozeTaskFromNotification,
+      syncFromNativeStorage: syncStateFromNativeStorage,
+      onToast: showToast,
+      onPlayChime: () => playChime("step"),
+      onOpenTodos: todoId => {
+        currentTab = "todos";
+        render();
+        if (todoId) {
+          const item = state.todos.find(x => x.id === todoId && !x.deletedAt);
+          if (item) showToast(`🔔 ${item.text}`);
+        }
+      }
+    }).then(cleanup => {
+      disposeNotifications = cleanup;
+      window.ColdStartNotifications.checkDueWebReminders();
+    }).catch(() => {});
+
+    window.addEventListener("pagehide", () => {
+      if (typeof disposeNotifications === "function") {
+        disposeNotifications();
+        disposeNotifications = null;
+      }
+    });
+
+    // Handle URL-based notification action when PWA was cold-opened from an action button
+    try {
+      const urlParams = new URLSearchParams(window.location.search || "");
+      const urlTodoAction = urlParams.get("todoAction");
+      const urlTodoId = urlParams.get("todoId");
+      if (urlTodoAction && urlTodoId) {
+        window.ColdStartNotifications.handleActionPerformed({
+          actionId: urlTodoAction,
+          taskId: urlTodoId
+        });
+      }
+    } catch (_) {}
+
+    // Request runtime notification permission cleanly on native Android/iOS startup
+    if (window.ColdStartNotifications.isNativePlatform && window.ColdStartNotifications.isNativePlatform()) {
+      ensureTaskNotificationPermission();
+    }
   }
 
   document.addEventListener("keydown", e => {
@@ -2833,6 +3527,19 @@
     }
   });
 
+  const mainContentEl = document.getElementById("main-content");
+  if (mainContentEl) {
+    mainContentEl.addEventListener("focusout", () => {
+      if (!pendingSyncRender) return;
+      setTimeout(() => {
+        if (!pendingSyncRender) return;
+        if (hasFocusedMainInput()) return;
+        pendingSyncRender = false;
+        handleSyncedStateMerge();
+      }, 0);
+    });
+  }
+
   if (window.ColdStartCloud && typeof window.ColdStartCloud.configureApp === "function") {
     window.ColdStartCloud.onStatusChange(updateSyncStatusUI);
     window.ColdStartCloud.configureApp({
@@ -2840,7 +3547,7 @@
       saveState,
       mergeStates,
       onStateMerged: () => {
-        render();
+        handleSyncedStateMerge();
       },
       onPasswordRecovery: () => {
         openAuthScreen("recovery");
@@ -2912,6 +3619,16 @@
         currentTab = "routines";
         routinesSubTab = "pomodoro";
         render();
+      },
+      onOpenTodos: todoId => {
+        currentTab = "todos";
+        render();
+        if (todoId) {
+          const item = state.todos.find(x => x.id === todoId && !x.deletedAt);
+          if (item) {
+            showToast(`🔔 ${item.text}`);
+          }
+        }
       }
     });
   }

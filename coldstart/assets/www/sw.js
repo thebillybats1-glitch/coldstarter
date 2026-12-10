@@ -1,9 +1,11 @@
-const CACHE_NAME = "coldstart-v14";
+const CACHE_NAME = "coldstart-v17";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./sync.js",
+  "./smartTaskParser.js",
+  "./notificationService.js",
   "./pomodoro.js",
   "./app.js",
   "./manifest.json",
@@ -102,6 +104,49 @@ self.addEventListener("fetch", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   const data = event.notification.data || {};
+
+  if (data.openTodos || event.action === "MARK_DONE" || event.action === "SNOOZE_15M") {
+    const todoId = typeof data.todoId === "string" ? data.todoId : "";
+    const taskTitle = typeof data.taskTitle === "string" ? data.taskTitle : "";
+    const notificationId = Number(data.notificationId) || 0;
+    const isAction = event.action === "MARK_DONE" || event.action === "SNOOZE_15M";
+
+    const params = new URLSearchParams();
+    params.set("tab", "todos");
+    if (todoId) params.set("todoId", todoId);
+    if (isAction) params.set("todoAction", event.action);
+    const targetUrl = new URL(`./index.html?${params.toString()}`, self.location.href).href;
+
+    event.waitUntil(
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(clientList => {
+        for (const client of clientList) {
+          if (isAction) {
+            client.postMessage({
+              type: "TODO_NOTIFICATION_ACTION",
+              actionId: event.action,
+              taskId: todoId,
+              taskTitle,
+              notificationId
+            });
+            return;
+          }
+          if ("focus" in client) {
+            client.postMessage({
+              type: "TODO_DEEP_LINK",
+              openTodos: true,
+              todoId
+            });
+            return client.focus();
+          }
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetUrl);
+        }
+      })
+    );
+    return;
+  }
+
   const autoStart = event.action === "start-now" || Boolean(data.autoStart);
   const task = typeof data.task === "string" ? data.task : "";
   const durationMin = Number(data.durationMin) || 0;
