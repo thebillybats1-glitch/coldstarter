@@ -6,7 +6,7 @@
   <p>
     <a href="https://coldstarter.vercel.app/"><strong>🌐 Open Web App (PWA)</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
-    <a href="https://github.com/thebillybats1-glitch/coldstart0/releases/latest"><strong>🏷️ Latest Release (v1.3.0)</strong></a>
+    <a href="https://github.com/thebillybats1-glitch/coldstarter/releases/latest"><strong>🏷️ Latest Release (v1.4.0)</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
     <a href="https://coldstarter.vercel.app/ColdStarter.apk"><strong>📱 Download Android APK</strong></a>
     &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -20,21 +20,19 @@
 
 | Platform | Link | Notes |
 | --- | --- | --- |
-| **Web & iOS PWA** | https://coldstarter.vercel.app/ | Installable on iPhone/iPad (**Safari → Share → Add to Home Screen**), full safe-area AMOLED support & Network-First Service Worker (`coldstart-v14`) |
-| **GitHub Releases** | [Latest Release (v1.3.0)](https://github.com/thebillybats1-glitch/coldstart0/releases/latest) | Tagged release notes from [CHANGELOG.md](./CHANGELOG.md) + downloadable `ColdStarter.apk` asset |
+| **Web & iOS PWA** | https://coldstarter.vercel.app/ | Installable on iPhone/iPad (**Safari → Share → Add to Home Screen**), full safe-area AMOLED support & Network-First Service Worker (`coldstart-v17`) |
+| **GitHub Releases** | [Latest Release (v1.4.0)](https://github.com/thebillybats1-glitch/coldstarter/releases/latest) | Tagged release notes from [CHANGELOG.md](./CHANGELOG.md) + downloadable `ColdStarter.apk` asset |
 | **Android APK (Signed)** | [Download ColdStarter.apk](https://coldstarter.vercel.app/ColdStarter.apk) | Native Android WebView shell (`minSdk 27` / `targetSdk 34`) with exact `AlarmManager` notifications & deep-linking |
 | **Native iOS App (Swift)** | [ios/](./ios/) · [GitHub Actions IPA](../../actions/workflows/ios-build.yml) | Native SwiftUI + `WKWebView` + `UNUserNotificationCenter` wrapper with automatic macOS `.ipa` CI build |
 | **Direct Repo APK** | [coldstart/assets/www/ColdStarter.apk](./coldstart/assets/www/ColdStarter.apk) | Latest signed Android release build (`v2`/`v3` zipaligned) |
 
 ---
 
-## What's New in v1.3.0
+## What's New in v1.4.0
 
-- **ColdStarter Rebrand & New Home Page:** Short, focused landing page (`#landing-view`) with desktop/mobile showcase and direct APK download — automatically skipped on Android WebView, iOS WKWebView, installed PWAs, and signed-in web sessions.
-- **Zero-Email Instant Sign Up & Login Tabs:** Full-screen **Sign in | Create account** experience backed by Supabase Email + Password auth, password visibility toggle, password recovery, and dynamic Google OAuth support.
-- **Locked Supabase Configuration:** Removed user-editable Supabase project settings UI and locked project credentials in `coldstart/assets/www/sync.js`.
-- **Reliable Exact Android Alarms:** Uses `AlarmManager.setAlarmClock` + `BootReceiver` rescheduling for on-time focus reminders even in Doze mode.
-- **Instant Web Updates (`coldstart-v14`):** Network-first Service Worker caching for HTML/CSS/JS/JSON with `updateViaCache: "none"` and Vercel cache headers.
+- **Smart Natural-Language Quick-Add:** Type natural shorthand like `remind me to take class tmrw at 8pm #chem` with live inline gold (`#f5b942`) token highlights, smart rollover times, conversational prefix stripping, and a live preview bar with Clear override.
+- **Interactive Notification Shade Actions ("Mark Done" & "Snooze 15m"):** Complete or snooze scheduled task reminders for 15 minutes directly from the Android notification shade (and iOS/Web PWA) without opening the app — backed by Doze-safe exact `AlarmManager` scheduling and `BootReceiver` restoration.
+- **Dedicated Notification Service & Edit To-Do Modal:** Deterministic 32-bit notification IDs that cleanly update or cancel alarms when tasks are edited, checked off, or deleted, plus a new `coldstart-v17` Service Worker precache.
 
 See full release history in [CHANGELOG.md](./CHANGELOG.md).
 
@@ -61,7 +59,7 @@ See full release history in [CHANGELOG.md](./CHANGELOG.md).
 
 ```text
 ├── README.md
-├── CHANGELOG.md                      # Versioned release notes (v1.0.0 – v1.3.0)
+├── CHANGELOG.md                      # Versioned release notes (v1.0.0 – v1.4.0)
 ├── vercel.json                       # Static Vercel deployment + no-cache headers for sw.js & index.html
 ├── .github/workflows/
 │   ├── ios-build.yml                 # macOS CI workflow building ColdStart-iOS-unsigned.ipa via XcodeGen
@@ -89,6 +87,8 @@ See full release history in [CHANGELOG.md](./CHANGELOG.md).
         ├── index.html                # Strict CSP PWA shell
         ├── styles.css                # AMOLED black (#000000) & warm gold (#f5b942) theme
         ├── app.js                    # Core UI, Schema v2, merge engine & Quick Start Guide
+        ├── smartTaskParser.js        # Zero-dependency natural-language task & reminder parser
+        ├── notificationService.js    # Platform-guarded interactive task notification service
         ├── pomodoro.js               # Timestamp Pomodoro engine & Consistency Reminders UI
         ├── sync.js                   # Zero-dependency Supabase Auth + PostgREST sync client
         ├── sw.js                     # Offline-first Service Worker + notificationclick deep-links

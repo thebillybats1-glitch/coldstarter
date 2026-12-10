@@ -2,6 +2,14 @@
 
 All notable changes to **ColdStarter** are documented in this file.
 
+## [v1.4.0] - 2026-12-10 — Smart Natural-Language Quick-Add & Interactive Notification Actions
+
+- **Smart Natural-Language Task Parser (`smartTaskParser.ts` / `smartTaskParser.js`):** Zero-dependency, offline-first parser supporting relative days (`tdy`, `today`, `tmrw`, `tmr`, `tomorrow`, `tonight` defaulting to `20:00`), upcoming weekdays (`mon`–`sun`), explicit times (`8pm`, `8:30pm`, `at 8`, `20:00`, `8am`, `noon`, `midnight`) with smart next-day rollover when a time has passed today, relative offsets (`in 15m`, `in 20 mins`, `in 2h`, `in 1hr`, `in 1h 30m`), `#tag` / `!priority` extraction, and conversational prefix stripping (`remind me to`, `reminder to`, `to`).
+- **Live Inline Highlighted Quick-Add & Preview Bar:** Upgraded the To-Dos input with a scroll-synchronized overlay backdrop rendering warm-gold (`#f5b942`) inline token pills while typing, a live confirmation strip showing the cleaned task title, scheduled date/time, extracted tags, and a one-tap **Clear ✕** override, plus an **Edit To-Do** modal for modifying due dates, reminder times, tags, and priority.
+- **Interactive Notification Shade Actions ("Mark Done" & "Snooze 15m"):**
+  - **Android (`ColdStarter.apk`):** Added high-importance `coldstart_reminders` notification channel with background `BroadcastReceiver` actions (**Mark Done** and **Snooze 15m**) that update persisted `SharedPreferences` task state, dismiss notifications, and reschedule Doze-safe exact alarms (`AlarmManager.setAlarmClock` / `setExactAndAllowWhileIdle`) directly from the shade without opening the app — plus `BootReceiver` reboot restoration and `onResume` WebView state sync.
+  - **iOS (`UNUserNotificationCenter`) & Web PWA (`coldstart-v17`):** Added matching `COLDSTART_TASK_REMINDER` background actions (`MARK_DONE`, `SNOOZE_15M`), deterministic 32-bit notification IDs across create/edit/complete/delete, and a dedicated platform-guarded `notificationService` with Service Worker & foreground fallback.
+
 ## [v1.3.0] - 2026-12-09 — ColdStarter Rebrand, Home Page & Instant Auth
 
 - **ColdStarter Rebrand & Live Web Domain:** Updated web PWA titles/manifest, Android launcher label, iOS display name, APK filename (`ColdStarter.apk`), and links to [`https://coldstarter.vercel.app/`](https://coldstarter.vercel.app/).
