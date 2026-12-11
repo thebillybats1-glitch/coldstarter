@@ -20,23 +20,38 @@
       id: "focus",
       label: "Focus Session",
       shortLabel: "Focus",
-      accent: "#f5b942",
-      glow: "rgba(245, 185, 66, 0.36)"
+      accent: "#6EC1FF",
+      glow: "transparent"
     },
     short_break: {
       id: "short_break",
       label: "Short Break",
       shortLabel: "Short Break",
-      accent: "#4ade80",
-      glow: "rgba(74, 222, 128, 0.32)"
+      accent: "#5CE1E6",
+      glow: "transparent"
     },
     long_break: {
       id: "long_break",
       label: "Long Break",
       shortLabel: "Long Break",
-      accent: "#38bdf8",
-      glow: "rgba(56, 189, 248, 0.34)"
+      accent: "#9B8CFF",
+      glow: "transparent"
     }
+  };
+
+  const POMO_ICONS = {
+    target: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 4a6 6 0 1 1-6 6 6 6 0 0 1 6-6Zm0 3.5a2.5 2.5 0 1 0 2.5 2.5A2.5 2.5 0 0 0 12 9.5Z"></path></svg>`,
+    x: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>`,
+    clock: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm3.6 13.6a1 1 0 0 1-1.4 0l-2.9-2.9a1 1 0 0 1-.3-.7V7a1 1 0 1 1 2 0v4.6l2.6 2.6a1 1 0 0 1 0 1.4Z"></path></svg>`,
+    edit: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>`,
+    bolt: `<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M13.3 2.4a1 1 0 0 1 1.7.7v6.4h4.5a1 1 0 0 1 .8 1.6l-8.6 11a1 1 0 0 1-1.7-.7V15H5.5a1 1 0 0 1-.8-1.6l8.6-11Z"></path></svg>`,
+    play: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7.5 4.9a1.2 1.2 0 0 1 1.82-1.02l10.2 6.1a1.2 1.2 0 0 1 0 2.04l-10.2 6.1A1.2 1.2 0 0 1 7.5 17.1V4.9Z"></path></svg>`,
+    pause: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.2"></rect><rect x="14" y="4.5" width="4" height="15" rx="1.2"></rect></svg>`,
+    reset: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>`,
+    skip: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M5 5.2a1 1 0 0 1 1.54-.84l8.8 5.8a1 1 0 0 1 0 1.68l-8.8 5.8A1 1 0 0 1 5 16.8V5.2ZM17 5a1 1 0 0 1 2 0v14a1 1 0 1 1-2 0V5Z"></path></svg>`,
+    settings: `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 1 3.2-3.2 3.2 3.2 0 0 1-3.2 3.2Zm7.4-2.2a7.5 7.5 0 0 0 0-2l2-1.5a.5.5 0 0 0 .12-.64l-1.9-3.28a.5.5 0 0 0-.6-.22l-2.36.95a7.4 7.4 0 0 0-1.72-1l-.36-2.5a.5.5 0 0 0-.5-.42h-3.8a.5.5 0 0 0-.5.42l-.36 2.5a7.4 7.4 0 0 0-1.72 1l-2.36-.95a.5.5 0 0 0-.6.22L2.48 8.86a.5.5 0 0 0 .12.64l2 1.5a7.5 7.5 0 0 0 0 2l-2 1.5a.5.5 0 0 0-.12.64l1.9 3.28a.5.5 0 0 0 .6.22l2.36-.95a7.4 7.4 0 0 0 1.72 1l.36 2.5a.5.5 0 0 0 .5.42h3.8a.5.5 0 0 0 .5-.42l.36-2.5a7.4 7.4 0 0 0 1.72-1l2.36.95a.5.5 0 0 0 .6-.22l1.9-3.28a.5.5 0 0 0-.12-.64l-2-1.5Z"></path></svg>`,
+    bell: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 2a6.5 6.5 0 0 0-6.5 6.5v3.25l-1.36 2.72A1 1 0 0 0 5.03 16h13.94a1 1 0 0 0 .89-1.53L18.5 11.75V8.5A6.5 6.5 0 0 0 12 2Zm-2.5 16a2.5 2.5 0 0 0 5 0h-5Z"></path></svg>`,
+    plus: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>`
   };
 
   let hooks = {
@@ -588,7 +603,7 @@
       const pill = document.getElementById("pomo-live-pill");
       if (pill) {
         if (runtime.running) {
-          pill.textContent = `⏱ ${formatMMSS(rem)}`;
+          pill.textContent = formatMMSS(rem);
           pill.style.setProperty("--pomo-accent", meta.accent);
           pill.title = `${titleTag} running — tap to open Pomodoro`;
           pill.classList.remove("hidden");
@@ -1031,7 +1046,7 @@
     const rel = getAndroidReliabilityStatus();
     const androidDelayBanner = rel.show
       ? `<div class="rem-perm-note" id="pomo-android-reliability" style="flex-direction:column;align-items:stretch;gap:7px">
-           <span>⚡ Prevent delayed alerts on Android</span>
+           <span class="pomo-inline-label">${POMO_ICONS.bolt}<span>Prevent delayed alerts on Android</span></span>
            <div style="display:flex;gap:6px;flex-wrap:wrap">
              ${!rel.exactAlarms ? `<button type="button" class="btn-ghost btn-sm" id="pomo-open-exact-alarm" style="height:28px;font-size:11px;flex:1">Exact Alarms</button>` : ""}
              ${!rel.ignoringBattery ? `<button type="button" class="btn-ghost btn-sm" id="pomo-open-battery" style="height:28px;font-size:11px;flex:1">Unrestricted Battery</button>` : ""}
@@ -1053,15 +1068,15 @@
                     <span class="rem-dur-pill">${rem.durationMin}m</span>
                   </div>
                   <div class="rem-sub-row">
-                    <span>⏰ ${esc(formatTime12h(rem.time))}</span>
+                    <span class="pomo-inline-label">${POMO_ICONS.clock}<span>${esc(formatTime12h(rem.time))}</span></span>
                     <span>·</span>
                     <span>${esc(formatDaysSummary(rem.days))}</span>
                   </div>
                 </button>
                 <div class="rem-actions">
                   <input type="checkbox" class="rem-switch" data-rem-toggle="${esc(rem.id)}" ${rem.enabled ? "checked" : ""} aria-label="Enable ${esc(rem.task)} reminder" />
-                  <button type="button" class="icon-btn rem-icon-btn" data-rem-edit="${esc(rem.id)}" aria-label="Edit reminder">✎</button>
-                  <button type="button" class="icon-btn rem-icon-btn" data-rem-delete="${esc(rem.id)}" aria-label="Delete reminder">✕</button>
+                  <button type="button" class="icon-btn rem-icon-btn" data-rem-edit="${esc(rem.id)}" aria-label="Edit reminder">${POMO_ICONS.edit}</button>
+                  <button type="button" class="icon-btn rem-icon-btn" data-rem-delete="${esc(rem.id)}" aria-label="Delete reminder">${POMO_ICONS.x}</button>
                 </div>
               </div>
             `)
@@ -1069,12 +1084,12 @@
 
     return `
       <section class="card rem-card" aria-label="Consistency Reminders">
-        <div class="section-head" style="margin:0 0 10px">
+        <div class="section-head" style="margin:0 0 12px">
           <div>
-            <h3 class="section-title">Consistency Reminders</h3>
+            <h3 class="section-title">Consistency reminders</h3>
             <span class="section-meta">${isNativeAndroid() ? "Native phone alarms · works when closed" : "Task-linked Pomodoro alerts"}</span>
           </div>
-          <button type="button" class="btn-gold btn-sm" id="pomo-add-reminder">+ Reminder</button>
+          <button type="button" class="btn-gold btn-sm" id="pomo-add-reminder">${POMO_ICONS.plus}<span>Reminder</span></button>
         </div>
         ${permBanner}
         ${androidDelayBanner}
@@ -1121,7 +1136,7 @@
     const stateText = runtime.running ? "Running" : rem < total ? "Paused" : "Ready";
 
     return `
-      <section class="card pomo-card" style="--pomo-accent:${meta.accent};--pomo-glow:${meta.glow}">
+      <section class="card pomo-card" style="--pomo-accent:${meta.accent}">
         <div class="pomo-mode-row" role="tablist" aria-label="Pomodoro mode">
           <button type="button" class="pomo-mode-btn ${runtime.phase === "focus" ? "active" : ""}" data-pomo-phase="focus">
             Focus (${activeFocusMin}m)
@@ -1136,8 +1151,8 @@
 
         ${runtime.activeTask ? `
           <div class="pomo-task-pill" id="pomo-active-task">
-            <span>🎯 <strong>${esc(runtime.activeTask)}</strong> · ${activeFocusMin}m</span>
-            <button type="button" class="pomo-task-clear" id="pomo-clear-task" aria-label="Clear active task">✕</button>
+            <span class="pomo-inline-label">${POMO_ICONS.target}<strong>${esc(runtime.activeTask)}</strong><span>· ${activeFocusMin}m</span></span>
+            <button type="button" class="pomo-task-clear" id="pomo-clear-task" aria-label="Clear active task">${POMO_ICONS.x}</button>
           </div>
         ` : ""}
 
@@ -1147,7 +1162,7 @@
               <div class="pomo-alert-title">${esc(alertBanner.title)}</div>
               <div class="pomo-alert-body">${esc(alertBanner.body)}</div>
             </div>
-            <button type="button" class="icon-btn" style="width:28px;height:28px;border-radius:8px;font-size:12px" id="pomo-dismiss-alert" aria-label="Dismiss alert">✕</button>
+            <button type="button" class="icon-btn icon-btn--sm" id="pomo-dismiss-alert" aria-label="Dismiss alert">${POMO_ICONS.x}</button>
           </div>
         ` : ""}
 
@@ -1158,9 +1173,11 @@
 
         <div class="pomo-ring-wrap">
           <svg class="ring-svg" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-            <circle class="ring-track" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"></circle>
-            <circle id="pomo-ring-fill" class="ring-fill pomo-ring-fill" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"
-              stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
+            <g transform="rotate(-90 ${size / 2} ${size / 2})">
+              <circle class="ring-track" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"></circle>
+              <circle id="pomo-ring-fill" class="ring-fill pomo-ring-fill" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"
+                stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
+            </g>
           </svg>
           <div class="ring-value">
             <span id="pomo-countdown" class="pomo-time">${formatMMSS(rem)}</span>
@@ -1174,11 +1191,11 @@
         </div>
 
         <div class="pomo-controls">
-          <button type="button" class="btn-ghost" id="pomo-reset" aria-label="Reset timer">↺ Reset</button>
+          <button type="button" class="btn-ghost" id="pomo-reset" aria-label="Reset timer">${POMO_ICONS.reset}<span>Reset</span></button>
           <button type="button" class="btn-gold pomo-primary-btn" id="pomo-toggle">
-            ${runtime.running ? "⏸ Pause" : (rem < total ? "▶ Resume" : "▶ Start")}
+            ${runtime.running ? `${POMO_ICONS.pause}<span>Pause</span>` : (rem < total ? `${POMO_ICONS.play}<span>Resume</span>` : `${POMO_ICONS.play}<span>Start</span>`)}
           </button>
-          <button type="button" class="btn-ghost" id="pomo-skip" aria-label="Skip to next phase">Skip ⏭</button>
+          <button type="button" class="btn-ghost" id="pomo-skip" aria-label="Skip to next phase"><span>Skip</span>${POMO_ICONS.skip}</button>
         </div>
       </section>
 
@@ -1186,8 +1203,8 @@
 
       <details class="card pomo-settings-card" id="pomo-settings-details" ${settingsOpen ? "open" : ""}>
         <summary class="pomo-settings-summary">
-          <span>⚙️ Timer Settings</span>
-          <span class="section-meta">${settings.focusMin} / ${settings.shortBreakMin} / ${settings.longBreakMin} min</span>
+          <span class="pomo-inline-label">${POMO_ICONS.settings}<span>Timer settings</span></span>
+          <span class="section-meta mono-meta">${settings.focusMin} / ${settings.shortBreakMin} / ${settings.longBreakMin} min</span>
         </summary>
         <form id="pomo-settings-form" class="pomo-settings-body">
           <div class="pomo-duration-grid">
@@ -1216,13 +1233,13 @@
 
           <div class="pomo-settings-actions">
             ${notifPerm === "default" ? `
-              <button type="button" class="btn-ghost btn-sm" id="pomo-enable-notif">🔔 Enable Alerts</button>
+              <button type="button" class="btn-ghost btn-sm" id="pomo-enable-notif">${POMO_ICONS.bell}<span>Enable alerts</span></button>
             ` : notifPerm === "granted" ? `
-              <span class="section-meta" style="color:var(--green)">🔔 Alerts enabled</span>
+              <span class="section-meta pomo-inline-label" style="color:var(--accent-habits)">${POMO_ICONS.bell}<span>Alerts enabled</span></span>
             ` : `
               <span class="section-meta">Long break every 4 focus sessions</span>
             `}
-            <button type="submit" class="btn-gold btn-sm">Save Settings</button>
+            <button type="submit" class="btn-gold btn-sm">Save settings</button>
           </div>
         </form>
       </details>

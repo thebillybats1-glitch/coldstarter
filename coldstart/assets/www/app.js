@@ -962,15 +962,71 @@
     return name ? `${part}, ${name}` : part;
   }
 
-  function ringSvg(percent, size = 90, stroke = 8) {
-    const r = (size - stroke) / 2;
+  const UI_ICONS = {
+    plus: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>`,
+    check: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>`,
+    x: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg>`,
+    moreHorizontal: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>`,
+    chevronRight: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>`,
+    chevronRightSm: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>`,
+    chevronDown: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>`,
+    bookOpen: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6.5 3A3.5 3.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20H11V5.2A3.7 3.7 0 0 0 6.5 3Zm11 0A3.7 3.7 0 0 0 13 5.2V20h5.5a2.5 2.5 0 0 0 2.5-2.5v-11A3.5 3.5 0 0 0 17.5 3Z"></path></svg>`,
+    penLine: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M16.86 3.49a2.5 2.5 0 0 1 3.54 3.54L9.27 18.16a2 2 0 0 1-.88.51l-3.95 1.13a.65.65 0 0 1-.8-.8l1.13-3.95a2 2 0 0 1 .51-.88L16.86 3.49ZM4 20.5a.75.75 0 0 1 .75-.75h15.5a.75.75 0 0 1 0 1.5H4.75a.75.75 0 0 1-.75-.75Z"></path></svg>`,
+    dial: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.7 8.2-5.4 5.4a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 1 1 1.4 1.4Z"></path></svg>`,
+    habitsSolid: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.7 8.2-5.4 5.4a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 1 1 1.4 1.4Z"></path></svg>`,
+    flameSolid: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 2.3c.2-.3.7-.2.7.2 0 2.5 1.4 4.1 2.9 5.6C18.8 9.8 20 11.5 20 14a8 8 0 1 1-16 0c0-3.3 2-6.1 4.4-8.1.3-.2.7 0 .7.4-.1 1.2.4 2.3 1.2 3 .3-2.5 1.5-4.7 3.2-7Z"></path></svg>`,
+    todosSolid: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M19 3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3Zm-2.3 7.2-5.4 5.4a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 1 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 1 1 1.4 1.4Z"></path></svg>`,
+    bookSolid: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M6.5 3A3.5 3.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20H11V5.2A3.7 3.7 0 0 0 6.5 3Zm11 0A3.7 3.7 0 0 0 13 5.2V20h5.5a2.5 2.5 0 0 0 2.5-2.5v-11A3.5 3.5 0 0 0 17.5 3Z"></path></svg>`,
+    scoreSolid: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 4a10 10 0 0 0-8.66 15 1.5 1.5 0 0 0 2.6-1.5 7 7 0 1 1 12.12 0 1.5 1.5 0 0 0 2.6 1.5A10 10 0 0 0 12 4Zm4.2 5.8a1.25 1.25 0 0 0-1.76 0l-3.1 3.1a2 2 0 1 0 2.82 2.82l3.1-3.1a1.25 1.25 0 0 0 0-1.76Z"></path></svg>`,
+    trendSolid: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1 1v11h14a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm15.7 3.3a1 1 0 0 1 0 1.4l-4.5 4.5a1 1 0 0 1-1.4 0L11 11.4l-3.3 3.3a1 1 0 0 1-1.4-1.4l4-4a1 1 0 0 1 1.4 0l2.8 2.8 3.8-3.8a1 1 0 0 1 1.4 0Z"></path></svg>`,
+    timerSolid: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M10 2h4a1 1 0 1 1 0 2h-4a1 1 0 1 1 0-2Zm2 4a8.5 8.5 0 1 0 8.5 8.5A8.5 8.5 0 0 0 12 6Zm3.4 11.4a1 1 0 0 1-1.4 0l-2.7-2.7a1 1 0 0 1-.3-.7v-4a1 1 0 1 1 2 0v3.6l2.4 2.4a1 1 0 0 1 0 1.4Z"></path></svg>`,
+    routinesSolid: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M5 4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5Zm3.5 5.5a1 1 0 0 1 1.5-.86l5.5 3.36a1 1 0 0 1 0 1.72L10 17.08a1 1 0 0 1-1.5-.86V9.5Z"></path></svg>`,
+    bellSolid: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M12 2a6.5 6.5 0 0 0-6.5 6.5v3.25l-1.36 2.72A1 1 0 0 0 5.03 16h13.94a1 1 0 0 0 .89-1.53L18.5 11.75V8.5A6.5 6.5 0 0 0 12 2Zm-2.5 16a2.5 2.5 0 0 0 5 0h-5Z"></path></svg>`,
+    calendarSolid: `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1V3a1 1 0 0 1 1-1Zm13 8H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9Z"></path></svg>`,
+    starSolid: `<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M12 2.6a1 1 0 0 1 .9.56l2.42 4.9 5.4.79a1 1 0 0 1 .56 1.7l-3.91 3.81.92 5.38a1 1 0 0 1-1.45 1.05L12 18.25l-4.84 2.54a1 1 0 0 1-1.45-1.05l.92-5.38-3.91-3.81a1 1 0 0 1 .56-1.7l5.4-.79 2.42-4.9A1 1 0 0 1 12 2.6Z"></path></svg>`,
+    starOutline: `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.6 5.27 5.82.85-4.21 4.1 1 5.79L12 16.27 6.79 19l1-5.79-4.21-4.1 5.82-.85L12 3Z"></path></svg>`,
+    playSolid: `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M7.5 4.9a1.2 1.2 0 0 1 1.82-1.02l10.2 6.1a1.2 1.2 0 0 1 0 2.04l-10.2 6.1A1.2 1.2 0 0 1 7.5 17.1V4.9Z"></path></svg>`
+  };
+
+  const MOOD_ICONS = {
+    energized: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.3 2.4a1 1 0 0 1 1.7.7v6.4h4.5a1 1 0 0 1 .8 1.6l-8.6 11a1 1 0 0 1-1.7-.7V15H5.5a1 1 0 0 1-.8-1.6l8.6-11Z"></path></svg>`,
+    calm: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M19.5 4.2a1 1 0 0 1 .7 1c-.2 6.9-4.4 12.1-11.2 12.8l-2.6 2.6a1 1 0 1 1-1.4-1.4l2.3-2.3A7.5 7.5 0 0 1 14.5 5.2c1.6-.6 3.4-.9 5-1Z"></path></svg>`,
+    focused: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm0 4a6 6 0 1 1-6 6 6 6 0 0 1 6-6Zm0 3.5a2.5 2.5 0 1 0 2.5 2.5A2.5 2.5 0 0 0 12 9.5Z"></path></svg>`,
+    tired: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M13.5 3.1a9 9 0 1 0 7.4 14.3 1 1 0 0 0-1.15-1.5 7 7 0 0 1-8.75-8.75 1 1 0 0 0-1.5-1.15 9.1 9.1 0 0 1 4-2.9Z"></path></svg>`,
+    stressed: `<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.5 16h9.7a4.3 4.3 0 0 0 .5-8.57A5.5 5.5 0 0 0 7.12 6.2 4.9 4.9 0 0 0 7.5 16Zm1 2.2a1 1 0 0 1 1.4.2l.6.8a1 1 0 0 1-1.6 1.2l-.6-.8a1 1 0 0 1 .2-1.4Zm5 0a1 1 0 0 1 1.4.2l.6.8a1 1 0 0 1-1.6 1.2l-.6-.8a1 1 0 0 1 .2-1.4Z"></path></svg>`
+  };
+
+  function iconSvg(name) {
+    return UI_ICONS[name] || "";
+  }
+
+  function moodIconSvg(moodId) {
+    return MOOD_ICONS[moodId] || "";
+  }
+
+  function ringSvg(percent, size = 112, stroke = 7) {
+    const cx = size / 2;
+    const cy = size / 2;
+    const outerR = size / 2 - 2;
+    const tickInset = 8;
+    const r = (size - stroke) / 2 - tickInset;
     const c = 2 * Math.PI * r;
     const offset = c - (Math.max(0, Math.min(100, percent)) / 100) * c;
+    const ticks = Array.from({ length: 12 }, (_, idx) => {
+      const deg = idx * 30;
+      const major = idx % 3 === 0;
+      const len = major ? 5 : 3;
+      const cls = major ? "ring-tick ring-tick--major" : "ring-tick";
+      return `<line class="${cls}" x1="${cx}" y1="${(cx - outerR).toFixed(2)}" x2="${cx}" y2="${(cx - outerR + len).toFixed(2)}" transform="rotate(${deg} ${cx} ${cy})"></line>`;
+    }).join("");
     return `
-      <svg class="ring-svg" viewBox="0 0 ${size} ${size}">
-        <circle class="ring-track" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"></circle>
-        <circle class="ring-fill" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${stroke}"
-          stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
+      <svg class="ring-svg" viewBox="0 0 ${size} ${size}" aria-hidden="true">
+        <g class="ring-ticks">${ticks}</g>
+        <g class="ring-arcs" transform="rotate(-90 ${cx} ${cy})">
+          <circle class="ring-track" cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" stroke-width="${stroke}"></circle>
+          <circle class="ring-fill" cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" stroke-width="${stroke}"
+            stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
+        </g>
       </svg>`;
   }
 
@@ -983,7 +1039,16 @@
       journal: "Daily Journal",
       score: "Momentum"
     };
+    const crumbs = {
+      today: "Habits",
+      todos: "To-Dos",
+      routines: routinesSubTab === "pomodoro" ? "Focus timer" : "Routines",
+      journal: "Journal",
+      score: "Score"
+    };
     document.getElementById("topbar-title").textContent = titles[currentTab] || "ColdStarter";
+    const crumbEl = document.getElementById("desktop-crumb");
+    if (crumbEl) crumbEl.textContent = crumbs[currentTab] || "Habits";
     document.getElementById("topbar-date").textContent = new Date().toLocaleDateString(undefined, {
       weekday: "long",
       month: "short",
@@ -1054,59 +1119,62 @@
     const steps = [
       {
         id: "name",
-        label: "Personalize your greeting name",
+        label: "Set your display name",
         done: Boolean(state.settings.name && state.settings.name.trim() && state.settings.name.trim() !== "Friend"),
-        cta: "Set →",
+        cta: "Set",
         action: "qs-open-guide"
       },
       {
         id: "habit",
-        label: "Check in 1 daily habit",
+        label: "Check in one habit",
         done: doneHabitsToday > 0,
         cta: "Check in",
         action: "qs-focus-habits"
       },
       {
         id: "pomodoro",
-        label: "Try Pomodoro or set a focus reminder",
+        label: "Start a focus session or reminder",
         done: activeReminders().length > 0 || (pomoState?.completedToday || 0) > 0,
-        cta: "Open →",
+        cta: "Open",
         action: "qs-open-pomodoro"
       },
       {
         id: "journal",
-        label: "Log a 10-second journal highlight",
+        label: "Write a journal entry",
         done: journalWritten,
-        cta: "Write →",
+        cta: "Write",
         action: "go-tab",
         tab: "journal"
       }
     ];
     const completed = steps.filter(s => s.done).length;
-    const pct = Math.round((completed / steps.length) * 100);
+    const scaleX = (completed / steps.length).toFixed(3);
 
     return `
-      <section class="card qs-card" id="quick-start-card" aria-label="Quick Start Checklist">
+      <section class="card qs-card" id="quick-start-card" aria-label="Getting started checklist">
         <div class="qs-head">
-          <div>
-            <h3 class="qs-title">🚀 Quick Start (${completed}/${steps.length})</h3>
+          <div class="qs-title-row">
+            <h3 class="qs-title">Getting started</h3>
+            <span class="mono-meta">${completed}/${steps.length}</span>
           </div>
           <div class="qs-head-actions">
-            <button type="button" class="btn-ghost btn-sm" style="height:28px;font-size:11px;padding:0 9px" data-action="qs-open-guide">📖 Guide</button>
-            <button type="button" class="icon-btn" style="width:28px;height:28px;border-radius:8px;font-size:11px" data-action="qs-dismiss" aria-label="Dismiss Quick Start">✕</button>
+            <button type="button" class="btn-ghost btn-sm" data-action="qs-open-guide">Guide</button>
+            <button type="button" class="icon-btn icon-btn--sm" data-action="qs-dismiss" aria-label="Dismiss getting started">${iconSvg("x")}</button>
           </div>
         </div>
         <div class="qs-progress-track">
-          <div class="qs-progress-fill" style="width:${pct}%"></div>
+          <div class="qs-progress-fill" style="transform:scaleX(${scaleX})"></div>
         </div>
         <div class="qs-list">
           ${steps.map(s => `
             <button type="button" class="qs-step-btn ${s.done ? "done" : ""}" data-action="${s.action}" ${s.tab ? `data-tab="${s.tab}"` : ""}>
               <span class="qs-step-left">
-                <span class="qs-check">${s.done ? "✓" : ""}</span>
+                <span class="qs-check">${s.done ? iconSvg("check") : ""}</span>
                 <span class="qs-step-label">${esc(s.label)}</span>
               </span>
-              <span class="qs-step-arrow">${s.done ? "Done" : s.cta}</span>
+              <span class="qs-step-arrow">
+                ${s.done ? `<span class="qs-step-done">Done</span>` : `<span>${s.cta}</span>${iconSvg("chevronRight")}`}
+              </span>
             </button>
           `).join("")}
         </div>
@@ -1117,45 +1185,65 @@
   /* -------------------- TAB 1: HABITS & DAILY CHECK-INS -------------------- */
   function renderTodayTab() {
     const today = dateKey();
+    const todayDate = parseDateKey(today);
+    const weekday = todayDate.toLocaleDateString(undefined, { weekday: "long" });
+    const monthDay = todayDate.toLocaleDateString(undefined, { month: "short", day: "numeric" });
     const summary = momentumSummary();
     const days7 = lastNDays(7, today);
     const habits = activeHabits();
     const doneHabitsToday = habits.filter(h => isHabitDoneOn(h, today)).length;
-    const openTodos = activeTodos().filter(t => !t.completed).length;
+    const habitsPct = habits.length > 0 ? Math.round((doneHabitsToday / habits.length) * 100) : 0;
+    const allOpenTodos = activeTodos().filter(t => !t.completed);
+    const openTodos = allOpenTodos.length;
+    const dueTodayTodos = allOpenTodos.filter(t => {
+      if (t.dueDate && Number.isFinite(Date.parse(t.dueDate))) {
+        return dateKey(new Date(Date.parse(t.dueDate))) <= today;
+      }
+      return Boolean(t.due && t.due <= today);
+    }).length;
     const todayJournal = state.journal[today];
     const journalWritten = hasJournalContent(todayJournal);
     const moodObj = MOODS.find(m => m.id === todayJournal?.mood);
 
+    const delta = summary.todayScore - summary.avg7;
+    const deltaHtml = delta > 0
+      ? `<span class="delta-pos">+${delta}</span> vs 7-day avg`
+      : delta < 0
+        ? `<span class="delta-neg">${delta}</span> vs 7-day avg`
+        : `Matches 7-day avg`;
+
     const barsHtml = summary.scores7.map(d => {
-      const h = Math.max(12, Math.round((d.score / 100) * 100));
+      const scaleY = Math.max(0.05, d.score / 100).toFixed(3);
       return `
-        <div class="mini-bar-col">
-          <div class="mini-bar ${d.key === today ? "active" : ""}" style="height:${h}%"></div>
-          <span class="mini-bar-lbl">${shortDay(d.key)}</span>
+        <div class="cadence-col ${d.key === today ? "is-today" : ""}">
+          <div class="cadence-bar-track">
+            <div class="cadence-bar-fill" style="transform:scaleY(${scaleY})"></div>
+          </div>
+          <span class="cadence-lbl">${shortDay(d.key)}</span>
         </div>`;
     }).join("");
 
     const habitsHtml = habits.length === 0
       ? `<div class="empty-state">
-           <div style="font-size:28px">✨</div>
-           <p>No habits yet. Start small with 1–3 daily check-ins.</p>
-           <button class="btn-gold" data-action="add-habit">+ Add Habit</button>
+           <div class="empty-state-icon">${iconSvg("dial")}</div>
+           <p>No habits yet — add a daily check-in to begin</p>
+           <button type="button" class="btn-gold" data-action="add-habit">${iconSvg("plus")}<span>Add habit</span></button>
          </div>`
-      : habits.map(h => {
+      : `<div class="habit-list">${habits.map(h => {
           const streak = habitStreak(h);
           const doneToday = isHabitDoneOn(h, today);
           const todayVal = habitValueOn(h, today);
           const sub = h.type === "measurable"
             ? `${todayVal} / ${h.target} ${esc(h.unit || "")} today`
-            : (doneToday ? "Completed today" : "Tap today to check in");
+            : (doneToday ? "Done today" : "Not checked in");
 
           const cells = days7.map(k => {
             const val = habitValueOn(h, k);
             const done = isHabitDoneOn(h, k);
             const partial = !done && h.type === "measurable" && val > 0;
             const inner = done
-              ? "✓"
-              : (partial ? (val >= 100 ? "…" : String(val)) : "");
+              ? iconSvg("check")
+              : (partial ? (val >= 100 ? "99+" : String(val)) : "");
             return `
               <div class="day-cell ${k === today ? "is-today" : ""}">
                 <span class="day-lbl">${shortDay(k)}</span>
@@ -1169,59 +1257,118 @@
 
           return `
             <article class="habit-card ${doneToday ? "done-today" : ""}" style="--h-accent:${esc(h.color || "#f5b942")}">
-              <div class="habit-top">
-                <div class="habit-info">
-                  <div class="habit-emoji">${esc(h.emoji || "🔥")}</div>
-                  <div class="habit-title-wrap">
-                    <div class="habit-name">${esc(h.name)}</div>
-                    <div class="habit-meta">${sub}</div>
-                  </div>
-                </div>
-                <div class="habit-right">
-                  <span class="streak-badge ${streak > 0 ? "hot" : ""}">🔥 ${streak}</span>
-                  <button type="button" class="icon-btn" style="width:32px;height:32px;border-radius:9px"
-                    data-action="edit-habit" data-id="${esc(h.id)}" aria-label="Edit habit">⋯</button>
+              <div class="habit-info">
+                <span class="habit-dot-box" aria-hidden="true"><span class="habit-dot"></span></span>
+                <div class="habit-title-wrap">
+                  <div class="habit-name">${esc(h.name)}</div>
+                  <div class="habit-meta">${sub}</div>
                 </div>
               </div>
               <div class="habit-days">${cells}</div>
+              <div class="habit-right">
+                <span class="streak-badge ${streak > 0 ? "hot" : ""}">${streak}d</span>
+                <button type="button" class="icon-btn icon-btn--sm"
+                  data-action="edit-habit" data-id="${esc(h.id)}" aria-label="Edit habit">${iconSvg("moreHorizontal")}</button>
+              </div>
             </article>`;
-        }).join("");
+        }).join("")}</div>`;
 
     return `
-      <section class="card hero-card">
-        <div class="ring-wrap" data-action="go-tab" data-tab="score" style="cursor:pointer">
-          ${ringSvg(summary.momentum, 90, 8)}
-          <div class="ring-value">
-            <span class="ring-number">${summary.momentum}</span>
-            <span class="ring-label">Score</span>
+      <div class="today-wrap">
+        <div class="today-header">
+          <h2 class="today-heading"><span>${esc(weekday)}</span> <span class="today-heading-muted">${esc(monthDay)}</span></h2>
+          <button type="button" class="btn-gold btn-sm" data-action="add-habit">${iconSvg("plus")}<span>Add habit</span></button>
+        </div>
+
+        <section class="today-stats" aria-label="Daily summary">
+          <div class="today-stat">
+            <span class="today-stat-icon is-habits">${iconSvg("habitsSolid")}</span>
+            <div class="today-stat-label">Habits today</div>
+            <div class="today-stat-val">${doneHabitsToday}/${habits.length}</div>
+            <div class="today-stat-sub">${habits.length > 0 ? `${habitsPct}% complete` : "No habits yet"}</div>
           </div>
-        </div>
-        <div class="hero-copy">
-          <h2>${esc(greetingText())}</h2>
-          <p>${doneHabitsToday}/${habits.length} habits · ${openTodos} open to-dos</p>
-          <div class="mini-bars">${barsHtml}</div>
-        </div>
-      </section>
+          <div class="today-stat">
+            <span class="today-stat-icon is-habits">${iconSvg("flameSolid")}</span>
+            <div class="today-stat-label">Best streak</div>
+            <div class="today-stat-val">${summary.bestStreak}d</div>
+            <div class="today-stat-sub">${summary.bestStreak > 0 ? "Active run" : "Start a streak"}</div>
+          </div>
+          <button type="button" class="today-stat today-stat--btn" data-action="go-tab" data-tab="todos">
+            <span class="today-stat-icon is-todos">${iconSvg("todosSolid")}</span>
+            <div class="today-stat-label">Open to-dos</div>
+            <div class="today-stat-val">${openTodos}</div>
+            <div class="today-stat-sub">${dueTodayTodos > 0 ? `${dueTodayTodos} due today` : openTodos > 0 ? "In queue" : "All clear"}</div>
+          </button>
+        </section>
 
-      <button type="button" class="journal-banner" data-action="go-tab" data-tab="journal">
-        <div>
-          <div class="journal-banner-title">${journalWritten ? `${moodObj ? moodObj.emoji + " " : "📖 "}Today's Journal Logged` : "✍️ Daily Micro-Journal"}</div>
-          <div class="journal-banner-sub">${journalWritten
-            ? esc(todayJournal.win || todayJournal.note || todayJournal.grateful || "Tap to add a quick thought")
-            : "Take 30 seconds to log today's mood & highlight"}</div>
-        </div>
-        <span style="color:var(--gold);font-weight:700;font-size:13px">${journalWritten ? "View →" : "Write →"}</span>
-      </button>
+        <section class="today-overview" aria-label="Momentum and context">
+          <div class="card momentum-card">
+            <div class="momentum-head">
+              <div>
+                <h3 class="section-title">Momentum</h3>
+                <div class="momentum-delta">${deltaHtml}</div>
+              </div>
+              <button type="button" class="momentum-link" data-action="go-tab" data-tab="score">
+                <span>Score</span>
+                ${iconSvg("chevronRight")}
+              </button>
+            </div>
+            <div class="momentum-body">
+              <button type="button" class="ring-wrap ring-wrap--btn" data-action="go-tab" data-tab="score" aria-label="View momentum breakdown">
+                ${ringSvg(summary.momentum, 112, 7)}
+                <div class="ring-value">
+                  <span class="ring-number">${summary.momentum}</span>
+                  <span class="ring-label">score</span>
+                </div>
+              </button>
+              <div class="cadence-chart" aria-label="7-day momentum cadence">
+                <div class="cadence-y-axis" aria-hidden="true">
+                  <span>100</span>
+                  <span>50</span>
+                  <span>0</span>
+                </div>
+                <div class="cadence-plot">
+                  <div class="cadence-gridlines" aria-hidden="true">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                  </div>
+                  <div class="cadence-bars">${barsHtml}</div>
+                </div>
+              </div>
+            </div>
+          </div>
 
-      ${renderQuickStartCard(doneHabitsToday, journalWritten)}
+          <div class="today-side-col">
+            <button type="button" class="card journal-banner" data-action="go-tab" data-tab="journal">
+              <div class="journal-banner-head">
+                <span class="journal-banner-title">
+                  ${journalWritten ? iconSvg("bookOpen") : iconSvg("penLine")}
+                  <span>Daily journal</span>
+                </span>
+                <span class="mono-meta">${journalWritten ? (moodObj ? esc(moodObj.label) : "Logged") : "Not logged"}</span>
+              </div>
+              <div class="journal-banner-sub">${journalWritten
+                ? esc(todayJournal.win || todayJournal.note || todayJournal.grateful || "Tap to view today's entry")
+                : "Log today's mood and highlight"}</div>
+              <div class="journal-banner-foot">
+                <span>${journalWritten ? "View" : "Write"}</span>
+                ${iconSvg("chevronRight")}
+              </div>
+            </button>
 
-      <div class="section-head" id="today-habits-head">
-        <div>
-          <h3 class="section-title">Daily Habits</h3>
-        </div>
-        <button type="button" class="btn-gold btn-sm" data-action="add-habit">+ Habit</button>
+            ${renderQuickStartCard(doneHabitsToday, journalWritten)}
+          </div>
+        </section>
+
+        <section aria-labelledby="today-habits-title">
+          <div class="section-head" id="today-habits-head">
+            <h3 class="section-title" id="today-habits-title">Daily habits</h3>
+            <span class="section-meta mono-meta">${doneHabitsToday} of ${habits.length} done today</span>
+          </div>
+          ${habitsHtml}
+        </section>
       </div>
-      ${habitsHtml}
     `;
   }
 
@@ -1269,22 +1416,22 @@
         : "";
       const dueHtml = meta
         ? `<div class="todo-due ${meta.overdue ? "overdue" : ""} ${meta.isReminder ? "has-reminder" : ""}">
-            ${meta.isReminder ? `<span class="todo-bell-icon" aria-hidden="true">🔔</span>` : ""}
+            ${meta.isReminder ? `<span class="todo-bell-icon" aria-hidden="true">${iconSvg("bellSolid")}</span>` : ""}
             <span>${meta.overdue ? "Overdue · " : meta.isReminder ? "" : "Due · "}${esc(meta.text)}</span>
           </div>`
         : "";
 
       return `
         <div class="todo-item ${t.completed ? "completed" : ""}" data-todo-id="${esc(t.id)}">
-          <button type="button" class="todo-check" data-action="toggle-todo" data-id="${esc(t.id)}" aria-label="Toggle to-do">✓</button>
+          <button type="button" class="todo-check" data-action="toggle-todo" data-id="${esc(t.id)}" aria-label="Toggle to-do">${t.completed ? iconSvg("check") : ""}</button>
           <div class="todo-body" data-action="edit-todo" data-id="${esc(t.id)}" role="button" tabindex="0">
             <div class="todo-text">${esc(t.text)}</div>
             ${dueHtml || tagsHtml ? `<div class="todo-meta-row">${dueHtml}${tagsHtml}</div>` : ""}
           </div>
           <button type="button" class="star-btn ${t.starred ? "starred" : ""}" data-action="star-todo" data-id="${esc(t.id)}" aria-label="Star to-do">
-            ${t.starred ? "★" : "☆"}
+            ${t.starred ? iconSvg("starSolid") : iconSvg("starOutline")}
           </button>
-          <button type="button" class="star-btn" data-action="delete-todo" data-id="${esc(t.id)}" aria-label="Delete to-do">✕</button>
+          <button type="button" class="star-btn todo-delete-btn" data-action="delete-todo" data-id="${esc(t.id)}" aria-label="Delete to-do">${iconSvg("x")}</button>
         </div>`;
     };
 
@@ -1293,13 +1440,14 @@
         <h3 class="section-title">Open (${open.length})</h3>
       </div>
       ${open.length === 0
-        ? `<div class="empty-state"><div style="font-size:26px">✅</div><p>All clear! Enjoy your focus.</p></div>`
+        ? `<div class="empty-state"><div class="empty-state-icon is-habits">${iconSvg("habitsSolid")}</div><p>All clear — nothing left in your queue</p></div>`
         : open.map(renderItem).join("")}
 
       ${done.length > 0 ? `
-        <div class="section-head" style="margin-top:18px">
+        <div class="section-head todo-completed-head">
           <button type="button" class="btn-ghost btn-sm" data-action="toggle-done-todos">
-            ${showCompletedTodos ? "▾" : "▸"} Completed (${done.length})
+            ${showCompletedTodos ? iconSvg("chevronDown") : iconSvg("chevronRightSm")}
+            <span>Completed (${done.length})</span>
           </button>
           <button type="button" class="btn-danger btn-sm" data-action="clear-done-todos">Clear</button>
         </div>
@@ -1344,7 +1492,7 @@
         <div class="smart-preview-chips">
           ${hasSchedule ? `
             <span class="smart-preview-pill ${parsed.hasExplicitTime ? "is-reminder" : ""}">
-              <span aria-hidden="true">${parsed.hasExplicitTime ? "🔔" : "📅"}</span>
+              <span aria-hidden="true">${parsed.hasExplicitTime ? iconSvg("bellSolid") : iconSvg("calendarSolid")}</span>
               <span>${esc(scheduleLabel)}</span>
             </span>
           ` : ""}
@@ -1353,7 +1501,8 @@
       </div>
       ${hasSchedule ? `
         <button type="button" class="smart-preview-clear" data-action="clear-smart-reminder" title="Clear detected reminder" aria-label="Clear detected reminder">
-          Clear ✕
+          <span>Clear</span>
+          ${iconSvg("x")}
         </button>
       ` : ""}
     `;
@@ -1370,34 +1519,36 @@
     const previewHtml = renderSmartPreviewHtml(initialParsed, ignoreSchedule);
 
     return `
-      <form id="todo-add-form" class="card" style="padding:13px">
-        <div class="todo-add-bar">
-          <div class="smart-input-wrap">
-            <div id="todo-input-backdrop" class="smart-input-backdrop" aria-hidden="true">${backdropHtml}</div>
-            <input
-              id="todo-input"
-              class="smart-input-field"
-              type="text"
-              placeholder="Add task… e.g. class 8pm #chem"
-              autocomplete="off"
-              autocorrect="off"
-              spellcheck="false"
-              value="${esc(todoDraft.text)}"
-            />
+      <div class="tab-wrap">
+        <form id="todo-add-form" class="card todo-add-card">
+          <div class="todo-add-bar">
+            <div class="smart-input-wrap">
+              <div id="todo-input-backdrop" class="smart-input-backdrop" aria-hidden="true">${backdropHtml}</div>
+              <input
+                id="todo-input"
+                class="smart-input-field"
+                type="text"
+                placeholder="Add task… e.g. class 8pm #chem"
+                autocomplete="off"
+                autocorrect="off"
+                spellcheck="false"
+                value="${esc(todoDraft.text)}"
+              />
+            </div>
+            <button type="submit" class="btn-gold">Add</button>
           </div>
-          <button type="submit" class="btn-gold">Add</button>
-        </div>
-        <div id="smart-preview-bar" class="smart-preview-bar ${previewHtml ? "" : "hidden"}" aria-live="polite">
-          ${previewHtml}
-        </div>
-        <div class="todo-options-row" style="margin-bottom:0">
-          <input id="todo-due-input" class="input" type="date" style="height:34px;font-size:12px;flex:1" value="${esc(todoDraft.due)}" />
-          <button type="button" id="todo-star-toggle" class="btn-ghost btn-sm" data-starred="${todoDraft.starred ? "1" : "0"}" style="${todoDraft.starred ? "color:var(--gold)" : ""}">${todoDraft.starred ? "★ Priority" : "☆ Priority"}</button>
-        </div>
-      </form>
+          <div id="smart-preview-bar" class="smart-preview-bar ${previewHtml ? "" : "hidden"}" aria-live="polite">
+            ${previewHtml}
+          </div>
+          <div class="todo-options-row">
+            <input id="todo-due-input" class="input todo-due-input" type="date" value="${esc(todoDraft.due)}" />
+            <button type="button" id="todo-star-toggle" class="btn-ghost btn-sm ${todoDraft.starred ? "is-starred" : ""}" data-starred="${todoDraft.starred ? "1" : "0"}">${todoDraft.starred ? iconSvg("starSolid") : iconSvg("starOutline")}<span>Priority</span></button>
+          </div>
+        </form>
 
-      <div id="todo-list-container">
-        ${renderTodosListHtml()}
+        <div id="todo-list-container">
+          ${renderTodosListHtml()}
+        </div>
       </div>
     `;
   }
@@ -1423,48 +1574,54 @@
     const switcherHtml = `
       <div class="timers-segmented" role="tablist" aria-label="Timer views">
         <button type="button" class="timers-seg-btn ${routinesSubTab === "pomodoro" ? "active" : ""}" data-action="set-routines-subtab" data-subtab="pomodoro">
-          🍅 Pomodoro
+          ${iconSvg("timerSolid")}
+          <span>Pomodoro</span>
         </button>
         <button type="button" class="timers-seg-btn ${routinesSubTab === "routines" ? "active" : ""}" data-action="set-routines-subtab" data-subtab="routines">
-          ⏱ Routines
+          ${iconSvg("routinesSolid")}
+          <span>Routines</span>
         </button>
       </div>
     `;
 
     if (routinesSubTab === "pomodoro" && window.ColdStartPomodoro) {
-      return `${switcherHtml}${window.ColdStartPomodoro.renderView()}`;
+      return `<div class="tab-wrap">${switcherHtml}${window.ColdStartPomodoro.renderView()}</div>`;
     }
 
     const today = dateKey();
     const routines = activeRoutines();
     const listHtml = routines.length === 0
       ? `<div class="empty-state">
-           <div style="font-size:28px">⏱️</div>
-           <p>Build a timed morning, focus, or wind-down routine.</p>
-           <button class="btn-gold" data-action="add-routine">+ Create Routine</button>
+           <div class="empty-state-icon is-timer">${iconSvg("timerSolid")}</div>
+           <p>Build a timed morning, focus, or wind-down routine</p>
+           <button class="btn-gold" data-action="add-routine">${iconSvg("plus")}<span>Create routine</span></button>
          </div>`
       : routines.map(r => {
           const totalSec = r.steps.reduce((a, s) => a + (Number(s.seconds) || 0), 0);
           const doneToday = Boolean(r.completions?.[today]);
           const streak = routineStreak(r);
           return `
-            <article class="routine-card" style="--r-accent:${esc(r.color || "#f5b942")}">
+            <article class="routine-card" style="--r-accent:${esc(r.color || "#6EC1FF")}">
               <div class="routine-head">
                 <div class="habit-info">
-                  <div class="habit-emoji">${esc(r.emoji || "⏱️")}</div>
+                  <span class="habit-dot-box" aria-hidden="true"><span class="habit-dot" style="background:${esc(r.color || "#6EC1FF")}"></span></span>
                   <div class="habit-title-wrap">
                     <div class="habit-name">${esc(r.name)}</div>
-                    <div class="habit-meta">${r.steps.length} steps · ${formatDuration(totalSec)} ${doneToday ? "· Done today ✓" : ""}</div>
+                    <div class="habit-meta">${r.steps.length} steps · ${formatDuration(totalSec)}${doneToday ? " · Done today" : ""}</div>
                   </div>
                 </div>
-                <span class="streak-badge ${streak > 0 ? "hot" : ""}">🔥 ${streak}</span>
+                <span class="streak-badge streak-badge--icon ${streak > 0 ? "hot" : ""}">
+                  <span class="streak-icon is-habits">${iconSvg("flameSolid")}</span>
+                  <span>${streak}d</span>
+                </span>
               </div>
               <div class="routine-steps-preview">
                 ${r.steps.map(s => `<span class="step-chip">${esc(s.title)} · ${s.seconds > 0 ? formatDuration(s.seconds) : "Check"}</span>`).join("")}
               </div>
               <div class="routine-actions">
                 <button type="button" class="btn-gold btn-sm" style="flex:1" data-action="play-routine" data-id="${esc(r.id)}">
-                  ▶ ${doneToday ? "Run Again" : "Start Routine"}
+                  ${iconSvg("playSolid")}
+                  <span>${doneToday ? "Run again" : "Start routine"}</span>
                 </button>
                 <button type="button" class="btn-ghost btn-sm" data-action="edit-routine" data-id="${esc(r.id)}">Edit</button>
               </div>
@@ -1472,15 +1629,17 @@
         }).join("");
 
     return `
-      ${switcherHtml}
-      <div class="section-head">
-        <div>
-          <h3 class="section-title">Your Routines</h3>
-          <span class="section-meta">Step-by-step countdown player</span>
+      <div class="tab-wrap">
+        ${switcherHtml}
+        <div class="section-head">
+          <div>
+            <h3 class="section-title">Your routines</h3>
+            <span class="section-meta">Step-by-step countdown player</span>
+          </div>
+          <button type="button" class="btn-gold btn-sm" data-action="add-routine">${iconSvg("plus")}<span>Routine</span></button>
         </div>
-        <button type="button" class="btn-gold btn-sm" data-action="add-routine">+ Routine</button>
+        ${listHtml}
       </div>
-      ${listHtml}
     `;
   }
 
@@ -1505,7 +1664,7 @@
     const moodsHtml = MOODS.map(m => `
       <button type="button" class="mood-btn ${entry.mood === m.id ? "active" : ""}"
         data-action="set-mood" data-mood="${m.id}">
-        <span class="mood-emoji">${m.emoji}</span>
+        <span class="mood-icon">${moodIconSvg(m.id)}</span>
         <span>${m.label}</span>
       </button>`).join("");
 
@@ -1518,7 +1677,7 @@
       .join(" ").trim().split(/\s+/).filter(Boolean).length;
 
     const timelineHtml = recentKeys.length === 0
-      ? `<div class="empty-state"><p>Your saved daily notes will appear here.</p></div>`
+      ? `<div class="empty-state"><p>Your saved daily notes will appear here</p></div>`
       : recentKeys.map(k => {
           const e = state.journal[k];
           const mood = MOODS.find(m => m.id === e.mood);
@@ -1527,59 +1686,66 @@
             <button type="button" class="timeline-entry" data-action="select-journal-date" data-day="${k}">
               <div class="timeline-head">
                 <span class="timeline-date">${esc(formatPrettyDate(k))}</span>
-                <span>${mood ? `${mood.emoji} ${mood.label}` : ""}</span>
+                ${mood ? `<span class="timeline-mood">${moodIconSvg(mood.id)}<span>${esc(mood.label)}</span></span>` : ""}
               </div>
               <div class="timeline-snippet">${esc(snippet || "Mood check-in")}</div>
             </button>`;
         }).join("");
 
     return `
-      <div class="date-strip" id="journal-date-strip">${stripHtml}</div>
+      <div class="tab-wrap">
+        <div class="date-strip" id="journal-date-strip">${stripHtml}</div>
 
-      <section class="card">
-        <div class="section-head" style="margin:0 0 8px">
-          <h3 class="section-title">${esc(formatPrettyDate(selectedJournalDate))}</h3>
-          <span class="streak-badge ${journalStreak() > 0 ? "hot" : ""}">📖 ${journalStreak()}d</span>
+        <section class="card">
+          <div class="section-head journal-card-head">
+            <h3 class="section-title">${esc(formatPrettyDate(selectedJournalDate))}</h3>
+            <span class="streak-badge streak-badge--icon ${journalStreak() > 0 ? "hot" : ""}">
+              <span class="streak-icon is-journal">${iconSvg("bookSolid")}</span>
+              <span>${journalStreak()}d</span>
+            </span>
+          </div>
+
+          <label class="prompt-label">How do you feel?</label>
+          <div class="mood-row">${moodsHtml}</div>
+
+          <div class="prompt-group">
+            <label class="prompt-label" for="j-win">Highlight / win of the day</label>
+            <input id="j-win" class="input" type="text" data-jfield="win"
+              placeholder="One small thing that went well" value="${esc(entry.win || "")}" />
+          </div>
+
+          <div class="prompt-group">
+            <label class="prompt-label" for="j-grateful">Grateful for</label>
+            <input id="j-grateful" class="input" type="text" data-jfield="grateful"
+              placeholder="Something you appreciate today" value="${esc(entry.grateful || "")}" />
+          </div>
+
+          <div class="prompt-group">
+            <label class="prompt-label" for="j-focus">One focus for tomorrow</label>
+            <input id="j-focus" class="input" type="text" data-jfield="focus"
+              placeholder="Your #1 priority next" value="${esc(entry.focus || "")}" />
+          </div>
+
+          <div class="prompt-group" style="margin-bottom:4px">
+            <label class="prompt-label" for="j-note">Quick reflection</label>
+            <textarea id="j-note" class="textarea" data-jfield="note"
+              placeholder="Clear your head in a few lines">${esc(entry.note || "")}</textarea>
+          </div>
+
+          <div class="journal-status">
+            <span id="journal-word-count">${words} ${words === 1 ? "word" : "words"}</span>
+            <span id="journal-saved-label" class="journal-saved-label">${iconSvg("check")}<span>Saved locally</span></span>
+          </div>
+        </section>
+
+        <div>
+          <div class="section-head">
+            <h3 class="section-title">Recent entries</h3>
+            <span class="section-meta">${recentKeys.length} saved</span>
+          </div>
+          ${timelineHtml}
         </div>
-
-        <label class="prompt-label">How do you feel?</label>
-        <div class="mood-row">${moodsHtml}</div>
-
-        <div class="prompt-group">
-          <label class="prompt-label" for="j-win">Highlight / win of the day</label>
-          <input id="j-win" class="input" type="text" data-jfield="win"
-            placeholder="One small thing that went well..." value="${esc(entry.win || "")}" />
-        </div>
-
-        <div class="prompt-group">
-          <label class="prompt-label" for="j-grateful">Grateful for</label>
-          <input id="j-grateful" class="input" type="text" data-jfield="grateful"
-            placeholder="Something you appreciate today..." value="${esc(entry.grateful || "")}" />
-        </div>
-
-        <div class="prompt-group">
-          <label class="prompt-label" for="j-focus">One focus for tomorrow</label>
-          <input id="j-focus" class="input" type="text" data-jfield="focus"
-            placeholder="Your #1 priority next..." value="${esc(entry.focus || "")}" />
-        </div>
-
-        <div class="prompt-group" style="margin-bottom:4px">
-          <label class="prompt-label" for="j-note">Quick reflection</label>
-          <textarea id="j-note" class="textarea" data-jfield="note"
-            placeholder="Clear your head in a few lines...">${esc(entry.note || "")}</textarea>
-        </div>
-
-        <div class="journal-status">
-          <span id="journal-word-count">${words} ${words === 1 ? "word" : "words"}</span>
-          <span id="journal-saved-label" style="color:var(--gold)">Saved locally ✓</span>
-        </div>
-      </section>
-
-      <div class="section-head" style="margin-top:16px">
-        <h3 class="section-title">Recent Entries</h3>
-        <span class="section-meta">${recentKeys.length} saved</span>
       </div>
-      ${timelineHtml}
     `;
   }
 
@@ -1605,88 +1771,97 @@
 
     const habits = activeHabits();
     const breakdownHtml = habits.length === 0
-      ? `<p class="section-meta">Add habits to see 14-day consistency breakdown.</p>`
+      ? `<p class="section-meta">Add habits to see 14-day consistency breakdown</p>`
       : habits.map(h => {
           const hits = days14.filter(k => isHabitDoneOn(h, k)).length;
           const pct = Math.round((hits / days14.length) * 100);
           return `
             <div class="breakdown-row">
-              <span class="breakdown-name">${esc(h.emoji || "🔥")} ${esc(h.name)}</span>
+              <span class="breakdown-name">
+                <span class="habit-dot" style="background:${esc(h.color || "#5CE1E6")}"></span>
+                <span>${esc(h.name)}</span>
+              </span>
               <div class="breakdown-track">
-                <div class="breakdown-fill" style="width:${pct}%;background:${esc(h.color || "#f5b942")}"></div>
+                <div class="breakdown-fill" style="width:${pct}%;background:${esc(h.color || "#5CE1E6")}"></div>
               </div>
               <span class="breakdown-pct">${pct}%</span>
             </div>`;
         }).join("");
 
     return `
-      <section class="card" style="text-align:center;background:radial-gradient(circle at 50% 20%, rgba(245,185,66,0.16), transparent 60%), var(--bg-card);border-color:rgba(245,185,66,0.24)">
-        <div class="ring-wrap ring-wrap--lg">
-          ${ringSvg(summary.momentum, 158, 12)}
-          <div class="ring-value">
-            <span class="ring-number">${summary.momentum}</span>
-            <span class="ring-label">Momentum</span>
+      <div class="tab-wrap">
+        <section class="card score-hero-card">
+          <div class="ring-wrap ring-wrap--lg">
+            ${ringSvg(summary.momentum, 158, 12)}
+            <div class="ring-value">
+              <span class="ring-number">${summary.momentum}</span>
+              <span class="ring-label">Momentum</span>
+            </div>
+          </div>
+          <p class="section-meta" style="margin:0">Blends today (${summary.todayScore}%) + 7-day consistency (${summary.avg7}%)</p>
+        </section>
+
+        <div class="stat-grid">
+          <div class="stat-card">
+            <span class="today-stat-icon is-score">${iconSvg("scoreSolid")}</span>
+            <div class="stat-label">Today</div>
+            <div class="stat-val">${summary.todayScore}%</div>
+            <div class="stat-sub">Habits · Routines · Journal</div>
+          </div>
+          <div class="stat-card">
+            <span class="today-stat-icon is-timer">${iconSvg("trendSolid")}</span>
+            <div class="stat-label">7-Day Avg</div>
+            <div class="stat-val">${summary.avg7}%</div>
+            <div class="stat-sub">Rolling consistency</div>
+          </div>
+          <div class="stat-card">
+            <span class="today-stat-icon is-habits">${iconSvg("flameSolid")}</span>
+            <div class="stat-label">Best Streak</div>
+            <div class="stat-val">${summary.bestStreak}d</div>
+            <div class="stat-sub">Active habit/routine</div>
+          </div>
+          <div class="stat-card">
+            <span class="today-stat-icon is-journal">${iconSvg("bookSolid")}</span>
+            <div class="stat-label">Journal Streak</div>
+            <div class="stat-val">${summary.jStreak}d</div>
+            <div class="stat-sub">Consecutive days</div>
           </div>
         </div>
-        <p class="section-meta" style="margin:0">Blends today (${summary.todayScore}%) + 7-day consistency (${summary.avg7}%)</p>
-      </section>
 
-      <div class="stat-grid">
-        <div class="stat-card">
-          <div class="stat-label">Today</div>
-          <div class="stat-val">${summary.todayScore}%</div>
-          <div class="stat-sub">Habits · Routines · Journal</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">7-Day Avg</div>
-          <div class="stat-val">${summary.avg7}%</div>
-          <div class="stat-sub">Rolling consistency</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Best Streak</div>
-          <div class="stat-val">🔥 ${summary.bestStreak}</div>
-          <div class="stat-sub">Active habit/routine</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Journal Streak</div>
-          <div class="stat-val">📖 ${summary.jStreak}</div>
-          <div class="stat-sub">Consecutive days</div>
-        </div>
+        <section class="card">
+          <div class="section-head" style="margin:0 0 6px">
+            <h3 class="section-title">14-day trend</h3>
+            <span class="section-meta mono-meta" style="color:var(--accent-score)">${esc(formatPrettyDate(activePt.key))}: ${activePt.score}%</span>
+          </div>
+          <div class="chart-box">
+            <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+              <defs>
+                <linearGradient id="goldArea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#F5B942" stop-opacity="0.32"></stop>
+                  <stop offset="100%" stop-color="#F5B942" stop-opacity="0.0"></stop>
+                </linearGradient>
+              </defs>
+              <line x1="${padX}" y1="${H - padY}" x2="${W - padX}" y2="${H - padY}" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>
+              <line x1="${padX}" y1="${H / 2}" x2="${W - padX}" y2="${H / 2}" stroke="rgba(255,255,255,0.04)" stroke-dasharray="3 3" stroke-width="1"></line>
+              <path d="${areaPath}" fill="url(#goldArea)"></path>
+              <path d="${linePath}" fill="none" stroke="#F5B942" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
+              ${pts.map(p => `
+                <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.key === activePt.key ? 5.5 : 3.2}"
+                  fill="${p.key === activePt.key ? "#FFF2CC" : "#F5B942"}"
+                  stroke="#1C1C20" stroke-width="1.5"
+                  style="cursor:pointer" data-action="select-score-day" data-day="${p.key}"></circle>
+              `).join("")}
+            </svg>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-head" style="margin:0 0 12px">
+            <h3 class="section-title">Habit consistency (14d)</h3>
+          </div>
+          ${breakdownHtml}
+        </section>
       </div>
-
-      <section class="card">
-        <div class="section-head" style="margin:0 0 6px">
-          <h3 class="section-title">14-Day Trend</h3>
-          <span class="section-meta" style="color:var(--gold-bright)">${esc(formatPrettyDate(activePt.key))}: ${activePt.score}%</span>
-        </div>
-        <div class="chart-box">
-          <svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
-            <defs>
-              <linearGradient id="goldArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#f5b942" stop-opacity="0.42"></stop>
-                <stop offset="100%" stop-color="#f5b942" stop-opacity="0.0"></stop>
-              </linearGradient>
-            </defs>
-            <line x1="${padX}" y1="${H - padY}" x2="${W - padX}" y2="${H - padY}" stroke="#262118" stroke-width="1"></line>
-            <line x1="${padX}" y1="${H / 2}" x2="${W - padX}" y2="${H / 2}" stroke="#1c1812" stroke-dasharray="3 3" stroke-width="1"></line>
-            <path d="${areaPath}" fill="url(#goldArea)"></path>
-            <path d="${linePath}" fill="none" stroke="#f5b942" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></path>
-            ${pts.map(p => `
-              <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.key === activePt.key ? 5.5 : 3.2}"
-                fill="${p.key === activePt.key ? "#ffd16a" : "#f5b942"}"
-                stroke="#000000" stroke-width="1.5"
-                style="cursor:pointer" data-action="select-score-day" data-day="${p.key}"></circle>
-            `).join("")}
-          </svg>
-        </div>
-      </section>
-
-      <section class="card">
-        <div class="section-head" style="margin:0 0 12px">
-          <h3 class="section-title">Habit Consistency (14d)</h3>
-        </div>
-        ${breakdownHtml}
-      </section>
     `;
   }
 
@@ -2120,14 +2295,14 @@
           pill.title = "Sign in for Cloud Sync";
         }
       } else if (info.status === "syncing") {
-        pill.textContent = "Syncing…";
+        pill.textContent = "Syncing";
         pill.title = "Syncing with Supabase";
       } else if (info.status === "synced") {
         pill.textContent = "Synced";
         pill.classList.add("is-synced");
         pill.title = `Cloud synced (${window.ColdStartCloud?.formatRelativeTime(info.lastSyncedAt) || "Just now"})`;
       } else if (info.status === "error") {
-        pill.textContent = "Sync Err";
+        pill.textContent = "Sync error";
         pill.classList.add("is-error");
         pill.title = info.errorMessage || "Cloud sync error";
       } else if (info.status === "offline") {
@@ -2986,8 +3161,8 @@
       const syncStarBtnUI = () => {
         if (!starBtn) return;
         starBtn.dataset.starred = todoDraft.starred ? "1" : "0";
-        starBtn.textContent = todoDraft.starred ? "★ Priority" : "☆ Priority";
-        starBtn.style.color = todoDraft.starred ? "var(--gold)" : "";
+        starBtn.innerHTML = `${todoDraft.starred ? iconSvg("starSolid") : iconSvg("starOutline")}<span>Priority</span>`;
+        starBtn.classList.toggle("is-starred", Boolean(todoDraft.starred));
       };
 
       const syncBackdropScroll = () => {
