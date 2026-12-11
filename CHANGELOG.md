@@ -2,6 +2,13 @@
 
 All notable changes to **ColdStarter** are documented in this file.
 
+## [v1.4.1] - 2026-12-12 — One UI Dark Multi-Accent Redesign & Android v1.4.1
+
+- **One UI Dark Matte Surfaces & Squircle Cards:** Updated the app canvas to deep obsidian (`#0E0D14`), elevated matte charcoal (`#1C1C20`) squircle cards (`22px` radius, `18px` compact tiles, pill-shaped buttons/inputs), subtle surface borders (`rgba(255,255,255,0.04)`), and removed all radial-gradient glows and gold card outlines across the Momentum Score hero and Pomodoro Focus cards.
+- **Semantic Multi-Accent Color System:** Replaced monochrome gold chrome with dedicated per-tab accents across all 5 views — Mint Teal (`#5CE1E6`) for Habits & Streaks, Coral Red (`#F97068`) for To-Dos & due reminders, Sky Blue (`#6EC1FF`) for Pomodoro & Routines, Soft Periwinkle (`#9B8CFF`) for Journal & Moods, and Warm Gold (`#F5B942`) reserved strictly for Momentum Score & Priority Stars — paired with crisp white (`#F2F2F7`) primary CTAs and responsive desktop sidebar + mobile pill navigation.
+- **Zero-Emoji Iconography & Component Refinements:** Replaced all remaining UI emojis across all 5 tabs with crisp solid inline SVGs, upgraded Habits and Score stat cards to One UI summary tiles, and switched To-Do checkboxes to `20px` circular outlines with muted grey completed fill and strikethrough text.
+- **Android v1.4.1 & Instant PWA Cache Refresh (`coldstart-v18`):** Bumped Android APK metadata from `1.0.0` (`versionCode 1`) to `1.4.1` (`versionCode 141`) and incremented the offline Service Worker precache to `coldstart-v18`.
+
 ## [v1.4.0] - 2026-12-10 — Smart Natural-Language Quick-Add & Interactive Notification Actions
 
 - **Smart Natural-Language Task Parser (`smartTaskParser.ts` / `smartTaskParser.js`):** Zero-dependency, offline-first parser supporting relative days (`tdy`, `today`, `tmrw`, `tmr`, `tomorrow`, `tonight` defaulting to `20:00`), upcoming weekdays (`mon`–`sun`), explicit times (`8pm`, `8:30pm`, `at 8`, `20:00`, `8am`, `noon`, `midnight`) with smart next-day rollover when a time has passed today, relative offsets (`in 15m`, `in 20 mins`, `in 2h`, `in 1hr`, `in 1h 30m`), `#tag` / `!priority` extraction, and conversational prefix stripping (`remind me to`, `reminder to`, `to`).

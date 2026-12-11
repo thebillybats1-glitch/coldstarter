@@ -1,4 +1,4 @@
-const CACHE_NAME = "coldstart-v17";
+const CACHE_NAME = "coldstart-v18";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
