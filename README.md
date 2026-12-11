@@ -28,7 +28,7 @@
 
 ---
 
-## What's New in v1.4.0
+## What's New in v1.0.0
 
 - **Smart Natural-Language Quick-Add:** Type natural shorthand like `remind me to take class tmrw at 8pm #chem` with live inline gold (`#f5b942`) token highlights, smart rollover times, conversational prefix stripping, and a live preview bar with Clear override.
 - **Interactive Notification Shade Actions ("Mark Done" & "Snooze 15m"):** Complete or snooze scheduled task reminders for 15 minutes directly from the Android notification shade (and iOS/Web PWA) without opening the app — backed by Doze-safe exact `AlarmManager` scheduling and `BootReceiver` restoration.
