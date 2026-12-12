@@ -225,6 +225,7 @@ button:active {
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-sec);
+  text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -235,6 +236,11 @@ button:active {
   background: var(--bg-card-2);
   border-color: var(--border-strong);
   color: var(--text);
+}
+
+.icon-btn--support:hover {
+  border-color: rgba(45, 212, 191, 0.5);
+  color: #2DD4BF;
 }
 
 .icon-btn--sm {
@@ -274,11 +280,6 @@ button:active {
 
 .nav-section-label {
   display: none;
-}
-
-.nav-support-link {
-  display: none;
-  text-decoration: none;
 }
 
 .nav-item {
@@ -4061,17 +4062,6 @@ button:active {
   .nav-item:hover {
     background: rgba(255, 255, 255, 0.04);
     color: var(--text);
-  }
-
-  .nav-support-link {
-    display: flex;
-    margin-top: auto;
-    color: var(--text-muted);
-  }
-
-  .nav-support-link:hover {
-    background: rgba(255, 255, 255, 0.04);
-    color: #2DD4BF;
   }
 
   .main-content {
