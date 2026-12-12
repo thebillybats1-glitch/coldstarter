@@ -21,7 +21,16 @@
     <header class="lp-nav">
       <div class="lp-nav-inner">
         <a href="#home" class="lp-brand" data-lp-action="scroll-top">
-          <img src="./icon-192.png" alt="" class="lp-brand-icon" />
+          <span class="lp-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <line x1="12" y1="3" x2="12" y2="5"></line>
+              <line x1="21" y1="12" x2="19" y2="12"></line>
+              <line x1="12" y1="21" x2="12" y2="19"></line>
+              <line x1="3" y1="12" x2="5" y2="12"></line>
+              <path d="M9 12.5l2 2 4.5-4.5"></path>
+            </svg>
+          </span>
           <span>ColdStarter</span>
         </a>
         <nav class="lp-nav-links" aria-label="Home navigation">
@@ -29,16 +38,25 @@
           <a href="#lp-features">Features</a>
         </nav>
         <div class="lp-nav-actions">
-          <a href="./ColdStarter.apk" download="ColdStarter.apk" class="lp-btn lp-btn--outline lp-hide-sm">
+          <a href="./ColdStarter.apk" download="ColdStarter.apk" class="lp-btn lp-btn--secondary lp-hide-md">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="7" y="2" width="10" height="20" rx="2.5"></rect>
               <line x1="12" y1="18" x2="12.01" y2="18"></line>
             </svg>
             <span>Android App</span>
           </a>
-          <button type="button" class="lp-btn lp-btn--ghost" data-lp-action="signin">Log in</button>
-          <button type="button" class="lp-btn lp-btn--outline-gold lp-hide-xs" data-lp-action="signup">Sign up</button>
-          <button type="button" class="lp-btn lp-btn--gold" data-lp-action="open-app">Open web app</button>
+          <a href="https://ko-fi.com/livebilly" target="_blank" rel="noopener noreferrer" class="lp-btn lp-btn--kofi" aria-label="Support on Ko-fi">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+              <line x1="6" y1="1" x2="6" y2="4"></line>
+              <line x1="10" y1="1" x2="10" y2="4"></line>
+              <line x1="14" y1="1" x2="14" y2="4"></line>
+            </svg>
+            <span class="lp-kofi-label">Support on Ko-fi</span>
+          </a>
+          <button type="button" class="lp-btn lp-btn--secondary" data-lp-action="signin">Log in</button>
+          <button type="button" class="lp-btn lp-btn--primary" data-lp-action="open-app">Open web app</button>
         </div>
       </div>
     </header>
@@ -49,50 +67,183 @@
         <p class="lp-hero-sub">Habits, Pomodoro focus, timed routines, and daily journaling — offline-first and synced everywhere.</p>
 
         <div class="lp-hero-actions">
-          <button type="button" class="lp-btn lp-btn--gold lp-btn--lg" data-lp-action="open-app">Open web app</button>
-          <button type="button" class="lp-btn lp-btn--outline-gold lp-btn--lg" data-lp-action="signup">Create free account</button>
-          <button type="button" class="lp-btn lp-btn--outline lp-btn--lg" data-lp-action="signin">Log in</button>
+          <button type="button" class="lp-btn lp-btn--primary lp-btn--lg" data-lp-action="open-app">Open web app</button>
+          <button type="button" class="lp-btn lp-btn--secondary lp-btn--lg" data-lp-action="signup">Create free account</button>
+          <button type="button" class="lp-btn lp-btn--secondary lp-btn--lg" data-lp-action="signin">Log in</button>
         </div>
 
         <a href="./ColdStarter.apk" download="ColdStarter.apk" class="lp-apk-link">Download Android APK (2.5 MB) · Works 100% offline</a>
 
-        <!-- Desktop + Phone Live Preview Showcase -->
+        <!-- App Dashboard Preview Showcase -->
         <div class="lp-showcase" aria-hidden="true">
-          <div class="lp-desktop-mock">
+          <div class="lp-app-mock">
             <div class="lp-win-bar">
-              <span class="lp-dot lp-dot--r"></span>
-              <span class="lp-dot lp-dot--y"></span>
-              <span class="lp-dot lp-dot--g"></span>
+              <span class="lp-dot"></span>
+              <span class="lp-dot"></span>
+              <span class="lp-dot"></span>
               <span class="lp-win-title">ColdStarter — Today</span>
             </div>
-            <div class="lp-desk-body">
-              <aside class="lp-desk-side">
+            <div class="lp-mock-shell">
+              <aside class="lp-mock-sidebar">
                 <div class="lp-side-brand">
-                  <img src="./icon-192.png" alt="" class="lp-side-logo" />
+                  <span class="lp-side-logo">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="9"></circle>
+                      <line x1="12" y1="3" x2="12" y2="5"></line>
+                      <line x1="21" y1="12" x2="19" y2="12"></line>
+                      <line x1="12" y1="21" x2="12" y2="19"></line>
+                      <line x1="3" y1="12" x2="5" y2="12"></line>
+                      <path d="M9 12.5l2 2 4.5-4.5"></path>
+                    </svg>
+                  </span>
                   <span>ColdStarter</span>
                 </div>
+                <div class="lp-side-label">Workspace</div>
                 <div class="lp-side-nav">
-                  <div class="lp-side-item active">Habits</div>
-                  <div class="lp-side-item">To-Dos</div>
-                  <div class="lp-side-item">Routines</div>
-                  <div class="lp-side-item">Journal</div>
-                  <div class="lp-side-item">Score</div>
+                  <div class="lp-side-item active">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                      <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.7 8.2-5.4 5.4a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 1 1 1.4 1.4Z"></path>
+                    </svg>
+                    <span>Habits</span>
+                  </div>
+                  <div class="lp-side-item">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" class="lp-ico-coral">
+                      <path d="M19 3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3Zm-2.3 7.2-5.4 5.4a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 1 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 1 1 1.4 1.4Z"></path>
+                    </svg>
+                    <span>To-Dos</span>
+                  </div>
+                  <div class="lp-side-item">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                      <path d="M10 2h4a1 1 0 1 1 0 2h-4a1 1 0 1 1 0-2Zm2 4a8.5 8.5 0 1 0 8.5 8.5A8.5 8.5 0 0 0 12 6Zm3.4 11.4a1 1 0 0 1-1.4 0l-2.7-2.7a1 1 0 0 1-.3-.7v-4a1 1 0 1 1 2 0v3.6l2.4 2.4a1 1 0 0 1 0 1.4Z"></path>
+                    </svg>
+                    <span>Routines</span>
+                  </div>
+                  <div class="lp-side-item">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" class="lp-ico-purple">
+                      <path d="M6.5 3A3.5 3.5 0 0 0 3 6.5v11A2.5 2.5 0 0 0 5.5 20H11V5.2A3.7 3.7 0 0 0 6.5 3Zm11 0A3.7 3.7 0 0 0 13 5.2V20h5.5a2.5 2.5 0 0 0 2.5-2.5v-11A3.5 3.5 0 0 0 17.5 3Z"></path>
+                    </svg>
+                    <span>Journal</span>
+                  </div>
+                  <div class="lp-side-item">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                      <path d="M12 4a10 10 0 0 0-8.66 15 1.5 1.5 0 0 0 2.6-1.5 7 7 0 1 1 12.12 0 1.5 1.5 0 0 0 2.6 1.5A10 10 0 0 0 12 4Zm4.2 5.8a1.25 1.25 0 0 0-1.76 0l-3.1 3.1a2 2 0 1 0 2.82 2.82l3.1-3.1a1.25 1.25 0 0 0 0-1.76Z"></path>
+                    </svg>
+                    <span>Score</span>
+                  </div>
+                </div>
+                <div class="lp-side-support">
+                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+                    <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+                    <line x1="6" y1="1" x2="6" y2="4"></line>
+                    <line x1="10" y1="1" x2="10" y2="4"></line>
+                    <line x1="14" y1="1" x2="14" y2="4"></line>
+                  </svg>
+                  <span>Support ColdStarter</span>
                 </div>
               </aside>
 
-              <div class="lp-desk-main">
-                <div class="lp-mock-panel-head">
-                  <span>Daily Habits</span>
-                  <span class="lp-mock-pill">5 / 6 today</span>
+              <div class="lp-mock-main">
+                <div class="lp-mock-header">
+                  <div class="lp-mock-date"><strong>Today</strong> <span>Dec 12</span></div>
+                  <span class="lp-mock-add-btn">+ Add habit</span>
                 </div>
-                <div class="lp-habit-mock">
+
+                <div class="lp-mock-stats">
+                  <div class="lp-mock-stat">
+                    <div class="lp-mock-stat-top">
+                      <span class="lp-stat-ico lp-stat-ico--teal">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                          <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm4.7 8.2-5.4 5.4a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 0 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 1 1 1.4 1.4Z"></path>
+                        </svg>
+                      </span>
+                      <span>Habits today</span>
+                    </div>
+                    <div class="lp-mock-stat-val">3/3</div>
+                    <div class="lp-mock-stat-sub">100% complete</div>
+                  </div>
+                  <div class="lp-mock-stat">
+                    <div class="lp-mock-stat-top">
+                      <span class="lp-stat-ico lp-stat-ico--teal">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                          <path d="M12 2c.7 3.2-1.8 5.2-1.8 7.8a3.2 3.2 0 0 0 6.4 0c0-1.6-.7-3-1.8-4.2 2.9 1.6 4.7 4.7 4.7 8a7.5 7.5 0 1 1-15 0c0-4.3 3.1-8 7.5-11.6z"></path>
+                        </svg>
+                      </span>
+                      <span>Best streak</span>
+                    </div>
+                    <div class="lp-mock-stat-val">12d</div>
+                    <div class="lp-mock-stat-sub">Active run</div>
+                  </div>
+                  <div class="lp-mock-stat">
+                    <div class="lp-mock-stat-top">
+                      <span class="lp-stat-ico lp-stat-ico--coral">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                          <path d="M19 3H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3Zm-2.3 7.2-5.4 5.4a1 1 0 0 1-1.4 0l-2.6-2.6a1 1 0 1 1 1.4-1.4l1.9 1.9 4.7-4.7a1 1 0 1 1 1.4 1.4Z"></path>
+                        </svg>
+                      </span>
+                      <span>Open to-dos</span>
+                    </div>
+                    <div class="lp-mock-stat-val">4</div>
+                    <div class="lp-mock-stat-sub">2 due today</div>
+                  </div>
+                </div>
+
+                <div class="lp-mock-overview">
+                  <div class="lp-mock-card lp-mock-momentum">
+                    <div class="lp-mock-card-head">
+                      <div>
+                        <div class="lp-mock-card-title">Momentum</div>
+                        <div class="lp-mock-delta">+12% vs last week</div>
+                      </div>
+                      <span class="lp-mock-link">Score ›</span>
+                    </div>
+                    <div class="lp-mock-momentum-body">
+                      <div class="lp-ring-wrap">
+                        <svg viewBox="0 0 76 76" width="74" height="74">
+                          <circle cx="38" cy="38" r="30" fill="none" stroke="rgba(255, 255, 255, 0.08)" stroke-width="6"></circle>
+                          <circle cx="38" cy="38" r="30" fill="none" stroke="#2DD4BF" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="22.6" transform="rotate(-90 38 38)"></circle>
+                        </svg>
+                        <div class="lp-ring-center">
+                          <span class="lp-ring-val">88</span>
+                          <span class="lp-ring-lbl">score</span>
+                        </div>
+                      </div>
+                      <div class="lp-mock-bars">
+                        <div class="lp-bar-col"><span class="lp-bar-fill" style="height: 58%"></span><em>M</em></div>
+                        <div class="lp-bar-col"><span class="lp-bar-fill" style="height: 72%"></span><em>T</em></div>
+                        <div class="lp-bar-col"><span class="lp-bar-fill" style="height: 64%"></span><em>W</em></div>
+                        <div class="lp-bar-col"><span class="lp-bar-fill" style="height: 82%"></span><em>T</em></div>
+                        <div class="lp-bar-col"><span class="lp-bar-fill" style="height: 76%"></span><em>F</em></div>
+                        <div class="lp-bar-col"><span class="lp-bar-fill" style="height: 92%"></span><em>S</em></div>
+                        <div class="lp-bar-col"><span class="lp-bar-fill is-today" style="height: 88%"></span><em>S</em></div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="lp-mock-card lp-mock-journal">
+                    <div class="lp-mock-card-head">
+                      <span class="lp-journal-title">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                        </svg>
+                        <span>Daily journal</span>
+                      </span>
+                      <span class="lp-journal-badge">Logged</span>
+                    </div>
+                    <p class="lp-journal-excerpt">Shipped the UI refresh &amp; finished 45m uninterrupted deep work.</p>
+                    <div class="lp-journal-foot">View ›</div>
+                  </div>
+                </div>
+
+                <div class="lp-mock-habits">
                   <div class="lp-hm-row">
                     <div>
                       <div class="lp-hm-name">Deep Work</div>
                       <div class="lp-hm-streak">12d streak</div>
                     </div>
                     <div class="lp-hm-tiles">
-                      <span class="lp-tile c-gold on"></span><span class="lp-tile c-gold on"></span><span class="lp-tile c-gold on"></span><span class="lp-tile c-gold on"></span><span class="lp-tile c-gold on"></span><span class="lp-tile c-gold on"></span><span class="lp-tile c-gold on"></span>
+                      <span class="lp-tile c-teal on"></span><span class="lp-tile c-teal on"></span><span class="lp-tile c-teal on"></span><span class="lp-tile c-teal on"></span><span class="lp-tile c-teal on"></span><span class="lp-tile c-teal on"></span><span class="lp-tile c-teal on"></span>
                     </div>
                   </div>
                   <div class="lp-hm-row">
@@ -101,22 +252,13 @@
                       <div class="lp-hm-streak">9d streak</div>
                     </div>
                     <div class="lp-hm-tiles">
-                      <span class="lp-tile c-green on"></span><span class="lp-tile c-green on"></span><span class="lp-tile c-green"></span><span class="lp-tile c-green on"></span><span class="lp-tile c-green on"></span><span class="lp-tile c-green on"></span><span class="lp-tile c-green on"></span>
+                      <span class="lp-tile c-purple on"></span><span class="lp-tile c-purple on"></span><span class="lp-tile c-purple"></span><span class="lp-tile c-purple on"></span><span class="lp-tile c-purple on"></span><span class="lp-tile c-purple on"></span><span class="lp-tile c-purple on"></span>
                     </div>
                   </div>
                   <div class="lp-hm-row">
                     <div>
-                      <div class="lp-hm-name">Workout</div>
+                      <div class="lp-hm-name">Evening Walk</div>
                       <div class="lp-hm-streak">6d streak</div>
-                    </div>
-                    <div class="lp-hm-tiles">
-                      <span class="lp-tile c-sky on"></span><span class="lp-tile c-sky"></span><span class="lp-tile c-sky on"></span><span class="lp-tile c-sky on"></span><span class="lp-tile c-sky on"></span><span class="lp-tile c-sky on"></span><span class="lp-tile c-sky on"></span>
-                    </div>
-                  </div>
-                  <div class="lp-hm-row">
-                    <div>
-                      <div class="lp-hm-name">Cold Shower</div>
-                      <div class="lp-hm-streak">5d streak</div>
                     </div>
                     <div class="lp-hm-tiles">
                       <span class="lp-tile c-coral on"></span><span class="lp-tile c-coral on"></span><span class="lp-tile c-coral on"></span><span class="lp-tile c-coral"></span><span class="lp-tile c-coral on"></span><span class="lp-tile c-coral on"></span><span class="lp-tile c-coral on"></span>
@@ -124,46 +266,6 @@
                   </div>
                 </div>
               </div>
-
-              <div class="lp-desk-right">
-                <div class="lp-mini-card">
-                  <div class="lp-mini-label">Momentum Score</div>
-                  <div class="lp-ring-wrap">
-                    <svg viewBox="0 0 64 64" width="58" height="58">
-                      <circle cx="32" cy="32" r="25" fill="none" stroke="#1e1b14" stroke-width="6"></circle>
-                      <circle cx="32" cy="32" r="25" fill="none" stroke="#f5b942" stroke-width="6" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="19" transform="rotate(-90 32 32)"></circle>
-                    </svg>
-                    <span class="lp-ring-val">88%</span>
-                  </div>
-                </div>
-                <div class="lp-mini-card">
-                  <div class="lp-mini-label">Pomodoro Focus</div>
-                  <div class="lp-pomo-mock-time">25:00</div>
-                  <div class="lp-pomo-mock-sub">Focus · Session 2 of 4</div>
-                </div>
-                <div class="lp-mini-card">
-                  <div class="lp-mini-label">Morning Routine</div>
-                  <div class="lp-routine-mock-bar"><span>4 steps · 18m</span><span class="lp-rt-done">Ready</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="lp-phone-mock">
-            <div class="lp-phone-notch"></div>
-            <div class="lp-phone-head">
-              <span>Today</span>
-              <span class="lp-phone-badge">88%</span>
-            </div>
-            <div class="lp-phone-card">
-              <div class="lp-phone-row"><span>Deep Work</span><span class="lp-tile c-gold on"></span></div>
-              <div class="lp-phone-row"><span>Read 20 min</span><span class="lp-tile c-green on"></span></div>
-              <div class="lp-phone-row"><span>Workout</span><span class="lp-tile c-sky on"></span></div>
-              <div class="lp-phone-row"><span>Micro-Journal</span><span class="lp-tile c-coral on"></span></div>
-            </div>
-            <div class="lp-phone-pomo">
-              <span>Focus Timer</span>
-              <strong>25:00</strong>
             </div>
           </div>
         </div>
@@ -243,7 +345,7 @@
             <p>Drift-free focus sessions, short &amp; long breaks, and auto-start cycles.</p>
           </article>
           <article class="lp-card">
-            <div class="lp-card-icon">
+            <div class="lp-card-icon lp-card-icon--coral">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
@@ -262,7 +364,7 @@
             <p>Run step-by-step morning or deep-work routines with offline audio cues.</p>
           </article>
           <article class="lp-card">
-            <div class="lp-card-icon">
+            <div class="lp-card-icon lp-card-icon--purple">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
                 <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
@@ -290,10 +392,20 @@
       <div class="lp-footer-card">
         <h3>Ready in 10 seconds. Free &amp; offline-first.</h3>
         <div class="lp-hero-actions">
-          <button type="button" class="lp-btn lp-btn--gold" data-lp-action="open-app">Open web app</button>
-          <button type="button" class="lp-btn lp-btn--outline-gold" data-lp-action="signup">Create account</button>
-          <button type="button" class="lp-btn lp-btn--outline" data-lp-action="signin">Log in</button>
-          <a href="./ColdStarter.apk" download="ColdStarter.apk" class="lp-btn lp-btn--ghost">Android APK</a>
+          <button type="button" class="lp-btn lp-btn--primary" data-lp-action="open-app">Open web app</button>
+          <button type="button" class="lp-btn lp-btn--secondary" data-lp-action="signup">Create account</button>
+          <button type="button" class="lp-btn lp-btn--secondary" data-lp-action="signin">Log in</button>
+          <a href="./ColdStarter.apk" download="ColdStarter.apk" class="lp-btn lp-btn--secondary">Android APK</a>
+          <a href="https://ko-fi.com/livebilly" target="_blank" rel="noopener noreferrer" class="lp-btn lp-btn--kofi">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+              <line x1="6" y1="1" x2="6" y2="4"></line>
+              <line x1="10" y1="1" x2="10" y2="4"></line>
+              <line x1="14" y1="1" x2="14" y2="4"></line>
+            </svg>
+            <span>Support on Ko-fi</span>
+          </a>
         </div>
       </div>
     </footer>
@@ -364,6 +476,16 @@
         </svg>
         <span>Score</span>
       </button>
+      <a href="https://ko-fi.com/livebilly" target="_blank" rel="noopener noreferrer" class="nav-item nav-support-link" aria-label="Support ColdStarter on Ko-fi">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+          <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+          <line x1="6" y1="1" x2="6" y2="4"></line>
+          <line x1="10" y1="1" x2="10" y2="4"></line>
+          <line x1="14" y1="1" x2="14" y2="4"></line>
+        </svg>
+        <span>Support ColdStarter</span>
+      </a>
     </nav>
   </div>
 

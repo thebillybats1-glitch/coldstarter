@@ -2971,6 +2971,19 @@
           <button type="button" class="btn-danger btn-sm" id="sf-import-overwrite" style="flex:1">Overwrite</button>
         </div>
       </div>
+      <a href="https://ko-fi.com/livebilly" target="_blank" rel="noopener noreferrer" class="sf-support-link">
+        <span class="sf-support-link-left">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+            <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+            <line x1="6" y1="1" x2="6" y2="4"></line>
+            <line x1="10" y1="1" x2="10" y2="4"></line>
+            <line x1="14" y1="1" x2="14" y2="4"></line>
+          </svg>
+          <span>Support ColdStarter</span>
+        </span>
+        <span class="sf-support-link-meta">Ko-fi ↗</span>
+      </a>
       <div class="modal-footer">
         <button type="button" class="btn-danger" style="margin-right:auto" id="sf-reset">Reset All</button>
         <button type="button" class="btn-gold" id="sf-save">Save</button>
