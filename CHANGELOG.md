@@ -2,6 +2,12 @@
 
 All notable changes to **ColdStarter** are documented in this file.
 
+## [v1.4.2] - 2026-12-12 — Unified Landing Page Redesign & Ko-fi Support
+
+- **Landing Page Redesign:** Unified the homepage with the current app interface, updated CTA hierarchy, and built a responsive dashboard preview mockup.
+- **Ko-fi Support Integration:** Added non-intrusive Ko-fi support links (`https://ko-fi.com/livebilly`) to the landing page navbar/footer, desktop workspace sidebar, and app Settings modal.
+- **PWA & Android Build:** Bumped Service Worker cache to `coldstart-v19` and updated the Android APK to `v1.4.2` (`versionCode 142`).
+
 ## [v1.4.1] - 2026-12-12 — One UI Dark Multi-Accent Redesign & Android v1.4.1
 
 - **One UI Dark Matte Surfaces & Squircle Cards:** Updated the app canvas to deep obsidian (`#0E0D14`), elevated matte charcoal (`#1C1C20`) squircle cards (`22px` radius, `18px` compact tiles, pill-shaped buttons/inputs), subtle surface borders (`rgba(255,255,255,0.04)`), and removed all radial-gradient glows and gold card outlines across the Momentum Score hero and Pomodoro Focus cards.
